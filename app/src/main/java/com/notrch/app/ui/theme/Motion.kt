@@ -14,18 +14,18 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 
 @Composable
-fun Modifier.pressBounce(source: InteractionSource, pressedScale: Float = 0.89f): Modifier {
+fun Modifier.pressBounce(source: InteractionSource, pressedScale: Float = 0.79f): Modifier {
     val scale = remember(source) { Animatable(1f) }
     LaunchedEffect(source, pressedScale) {
         source.interactions.filterIsInstance<PressInteraction>().collectLatest { event ->
             when (event) {
-                is PressInteraction.Press -> scale.animateTo(pressedScale, tween(75))
+                is PressInteraction.Press -> scale.animateTo(pressedScale, tween(60))
                 is PressInteraction.Release -> {
                     // Scrollable containers can deliver press and release in the same frame.
                     if (scale.value > pressedScale + 0.01f) {
                         scale.animateTo(pressedScale, tween(40))
                     }
-                    scale.animateTo(1f, spring(dampingRatio = 0.48f, stiffness = 650f))
+                    scale.animateTo(1f, spring(dampingRatio = 0.32f, stiffness = 780f))
                 }
                 is PressInteraction.Cancel -> scale.animateTo(1f, tween(90))
             }

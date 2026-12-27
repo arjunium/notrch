@@ -63,11 +63,11 @@ private fun NotesApp(model: NotesViewModel = viewModel()) {
                 startDestination = "home",
                 enterTransition = {
                     fadeIn(tween(145)) +
-                        slideInVertically(spring(dampingRatio = 0.67f, stiffness = 530f)) { it / 16 }
+                        slideInVertically(spring(dampingRatio = 0.49f, stiffness = 620f)) { it / 10 }
                 },
                 exitTransition = { fadeOut(tween(120)) },
                 popEnterTransition = {
-                    fadeIn(tween(150)) + scaleIn(spring(dampingRatio = 0.58f, stiffness = 510f), initialScale = 0.96f)
+                    fadeIn(tween(150)) + scaleIn(spring(dampingRatio = 0.41f, stiffness = 620f), initialScale = 0.91f)
                 },
                 popExitTransition = { fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 14 } },
             ) {

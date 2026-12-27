@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -251,10 +252,12 @@ fun HomeScreen(
                     )
                 }
             }
+            val showCreate = remember { MutableTransitionState(false) }
+            showCreate.targetState = folder == Folder.NOTES && selected.isEmpty()
             AnimatedVisibility(
-                visible = folder == Folder.NOTES && selected.isEmpty(),
+                visibleState = showCreate,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-                enter = scaleIn(spring(dampingRatio = 0.62f, stiffness = 460f), initialScale = 0.55f),
+                enter = scaleIn(spring(dampingRatio = 0.38f, stiffness = 540f), initialScale = 0.38f),
                 exit = scaleOut(tween(120), targetScale = 0.7f) + fadeOut(tween(120)),
             ) {
                 NewNoteButton { clearSearch(); onNew(activeLabel?.id) }
@@ -270,7 +273,7 @@ private fun NewNoteButton(onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = Modifier.size(56.dp)
-            .pressBounce(interactions)
+            .pressBounce(interactions, 0.75f)
             .glass(RoundedCornerShape(18.dp), colors.primaryContainer.copy(alpha = 0.66f))
             .clickable(interactions, ripple(), role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -381,7 +384,7 @@ private fun DrawerEntry(name: String, icon: Int, selected: Boolean = false, onCl
         selected = selected,
         onClick = onClick,
         modifier = Modifier.padding(horizontal = 12.dp)
-            .pressBounce(interactions, 0.965f)
+            .pressBounce(interactions, 0.925f)
             .then(if (selected) Modifier.glass(tint = colors.primary.copy(0.12f)) else Modifier),
         colors = NavigationDrawerItemDefaults.colors(
             selectedContainerColor = Color.Transparent,
@@ -467,7 +470,7 @@ private fun NotesGrid(
                     note, state.labels.filter { it.id in assigned }, note.id in selection,
                     onClick = { onClick(note.id) },
                     onLongClick = { onLongClick(note.id) },
-                    modifier = Modifier.animateItem(placementSpec = spring(dampingRatio = 0.72f, stiffness = 500f)),
+                    modifier = Modifier.animateItem(placementSpec = spring(dampingRatio = 0.51f, stiffness = 560f)),
                 )
             }
         }
@@ -487,7 +490,7 @@ private fun NoteCard(
     val interactions = remember { MutableInteractionSource() }
     val tint = if (note.color == NoteColor.DEFAULT) Color.Transparent else note.color.backgroundColor().copy(0.79f)
     Surface(
-        modifier = modifier.fillMaxWidth().pressBounce(interactions, 0.965f).glass(shape, tint),
+        modifier = modifier.fillMaxWidth().pressBounce(interactions, 0.92f).glass(shape, tint),
         shape = shape,
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,

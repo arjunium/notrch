@@ -1,5 +1,6 @@
 package com.notrch.app.ui.editor
 
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,7 +72,10 @@ fun ChecklistEditor(
                     pendingFocus = null
                 }
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().animateItem(placementSpec = spring(dampingRatio = 0.46f, stiffness = 600f)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 fun replace(updated: ChecklistItem) {
                     onChange(items.toMutableList().apply { set(index, updated) })
                 }
