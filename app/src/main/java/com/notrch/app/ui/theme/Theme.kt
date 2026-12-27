@@ -41,5 +41,5 @@ fun NotrchTheme(content: @Composable () -> Unit) {
             onSurfaceVariant = Color(0xFFCBCBCB),
         )
     } else colors
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = scheme, typography = NotrchTypography, content = content)
 }
