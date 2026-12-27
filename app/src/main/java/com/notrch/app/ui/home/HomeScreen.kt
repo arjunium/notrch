@@ -2,15 +2,18 @@ package com.notrch.app.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerValue
@@ -20,10 +23,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,17 +40,41 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.notrch.app.Move
+import com.notrch.app.NotesViewModel
 import com.notrch.app.R
 import com.notrch.app.data.Note
+import com.notrch.app.data.NoteColor
+import com.notrch.app.ui.ActionIcon
+import com.notrch.app.ui.ArchiveAction
+import com.notrch.app.ui.ColorAction
+import com.notrch.app.ui.PinAction
+import com.notrch.app.ui.TrashActions
+import com.notrch.app.ui.backgroundColor
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+
+private enum class Folder(val label: Int) {
+    NOTES(R.string.notes), ARCHIVE(R.string.archive), TRASH(R.string.trash);
+
+    fun includes(note: Note) = when (this) {
+        NOTES -> !note.trashed && !note.archived
+        ARCHIVE -> !note.trashed && note.archived
+        TRASH -> note.trashed
+    }
+}
 
 @Composable
 fun HomeScreen(
+    model: NotesViewModel,
     notes: List<Note>,
     isList: Boolean,
     onToggleLayout: () -> Unit,
@@ -50,10 +82,26 @@ fun HomeScreen(
     onOpen: (String) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val results = remember(notes, query) {
+    var folder by rememberSaveable { mutableStateOf(Folder.NOTES) }
+    var selection by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val results = remember(notes, query, folder) {
         val term = query.trim()
-        if (term.isEmpty()) notes else notes.filter {
-            it.title.contains(term, ignoreCase = true) || it.body.contains(term, ignoreCase = true)
+        notes.filter {
+            folder.includes(it) && (term.isEmpty() ||
+                it.title.contains(term, ignoreCase = true) || it.body.contains(term, ignoreCase = true))
+        }
+    }
+    val selected = results.filter { it.id in selection }
+    val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    LaunchedEffect(model, resources) {
+        model.moves.collectLatest { receipt ->
+            val result = snackbar.showSnackbar(
+                resources.getString(receipt.move.message),
+                actionLabel = resources.getString(R.string.undo),
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) model.undo(receipt)
         }
     }
     val drawer = rememberDrawerState(DrawerValue.Closed)
@@ -63,17 +111,32 @@ fun HomeScreen(
         query = ""
         focus.clearFocus()
     }
-    BackHandler(query.isNotEmpty() && drawer.isClosed) { clearSearch() }
+    fun toggle(id: String) {
+        focus.clearFocus()
+        snackbar.currentSnackbarData?.dismiss()
+        selection = if (id in selection) selection - id else selection + id
+    }
+    BackHandler(drawer.isClosed && (selected.isNotEmpty() || query.isNotEmpty() || folder != Folder.NOTES)) {
+        when {
+            selected.isNotEmpty() -> selection = emptyList()
+            query.isNotEmpty() -> clearSearch()
+            else -> folder = Folder.NOTES
+        }
+    }
 
     ModalNavigationDrawer(
         drawerState = drawer,
+        gesturesEnabled = selected.isEmpty(),
         drawerContent = {
             NotesDrawer(
-                onNotes = {
+                folder = folder,
+                onFolder = {
+                    folder = it
                     clearSearch()
                     scope.launch { drawer.close() }
                 },
                 onNew = {
+                    folder = Folder.NOTES
                     clearSearch()
                     scope.launch { drawer.close(); onNew() }
                 },
@@ -82,7 +145,9 @@ fun HomeScreen(
     ) {
         Box(Modifier.fillMaxSize()) {
             Column {
-                NotesSearchBar(
+                if (selected.isNotEmpty()) {
+                    SelectionBar(selected, folder, model) { selection = emptyList() }
+                } else NotesSearchBar(
                     query = query,
                     onQuery = { query = it },
                     isList = isList,
@@ -92,6 +157,7 @@ fun HomeScreen(
                         scope.launch { drawer.open() }
                     },
                 )
+                if (folder != Folder.NOTES) SectionTitle(folder.label)
                 if (results.isEmpty() && query.isNotBlank()) {
                     Text(
                         stringResource(R.string.no_matches),
@@ -99,21 +165,31 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    NotesGrid(results, isList, onOpen)
+                    NotesGrid(
+                        notes = results,
+                        isList = isList,
+                        showPins = folder == Folder.NOTES,
+                        selection = selection,
+                        onClick = { if (selected.isEmpty()) onOpen(it) else toggle(it) },
+                        onLongClick = ::toggle,
+                    )
                 }
             }
-            FloatingActionButton(
-                onClick = { clearSearch(); onNew() },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-            ) {
-                Icon(painterResource(R.drawable.add), stringResource(R.string.new_note))
+            if (folder == Folder.NOTES && selected.isEmpty()) {
+                FloatingActionButton(
+                    onClick = { clearSearch(); onNew() },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+                ) {
+                    Icon(painterResource(R.drawable.add), stringResource(R.string.new_note))
+                }
             }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp))
         }
     }
 }
 
 @Composable
-private fun NotesDrawer(onNotes: () -> Unit, onNew: () -> Unit) {
+private fun NotesDrawer(folder: Folder, onFolder: (Folder) -> Unit, onNew: () -> Unit) {
     ModalDrawerSheet {
         Text(
             stringResource(R.string.app_name),
@@ -121,12 +197,14 @@ private fun NotesDrawer(onNotes: () -> Unit, onNew: () -> Unit) {
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.primary,
         )
-        NavigationDrawerItem(
-            label = { Text(stringResource(R.string.notes)) },
-            selected = true,
-            onClick = onNotes,
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
+        Folder.entries.forEach { item ->
+            NavigationDrawerItem(
+                label = { Text(stringResource(item.label)) },
+                selected = folder == item,
+                onClick = { onFolder(item) },
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+        }
         NavigationDrawerItem(
             label = { Text(stringResource(R.string.new_note)) },
             selected = false,
@@ -137,28 +215,94 @@ private fun NotesDrawer(onNotes: () -> Unit, onNew: () -> Unit) {
 }
 
 @Composable
-private fun NotesGrid(notes: List<Note>, isList: Boolean, onOpen: (String) -> Unit) {
+private fun SelectionBar(notes: List<Note>, folder: Folder, model: NotesViewModel, close: () -> Unit) {
+    val ids = notes.mapTo(mutableSetOf()) { it.id }
+    fun move(action: Move) {
+        model.move(ids, action)
+        close()
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ActionIcon(R.drawable.back, R.string.cancel, close)
+        Text(stringResource(R.string.selected_count, notes.size), Modifier.weight(1f), maxLines = 1)
+        if (folder == Folder.TRASH) {
+            TrashActions(::move) { model.deleteForever(ids); close() }
+        } else {
+            if (folder == Folder.NOTES) {
+                val allPinned = notes.all { it.pinned }
+                PinAction(allPinned) { model.pin(ids, !allPinned); close() }
+            }
+            ColorAction(notes.map { it.color }.distinct().singleOrNull()) {
+                model.color(ids, it)
+                close()
+            }
+            ArchiveAction(folder == Folder.ARCHIVE, ::move)
+            ActionIcon(R.drawable.trash, R.string.to_trash) { move(Move.TRASH) }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(label: Int) {
+    Text(
+        stringResource(label),
+        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun NotesGrid(
+    notes: List<Note>,
+    isList: Boolean,
+    showPins: Boolean,
+    selection: List<String>,
+    onClick: (String) -> Unit,
+    onLongClick: (String) -> Unit,
+) {
+    val (pinned, others) = remember(notes, showPins) { notes.partition { showPins && it.pinned } }
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(if (isList) 1 else 2),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 100.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalItemSpacing = 8.dp,
     ) {
-        items(notes, key = { it.id }) { note ->
-            NoteCard(note, onClick = { onOpen(note.id) })
+        for (group in listOf(pinned, others)) {
+            if (group.isEmpty()) continue
+            if (pinned.isNotEmpty()) {
+                item(span = StaggeredGridItemSpan.FullLine) {
+                    SectionTitle(if (group === pinned) R.string.pinned else R.string.others)
+                }
+            }
+            items(group, key = { it.id }) { note ->
+                NoteCard(note, note.id in selection, { onClick(note.id) }, { onLongClick(note.id) })
+            }
         }
     }
 }
 
 @Composable
-private fun NoteCard(note: Note, onClick: () -> Unit) {
+private fun NoteCard(note: Note, chosen: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     Surface(
-        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = note.color.backgroundColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = when {
+            chosen -> BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
+            note.color == NoteColor.DEFAULT -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            else -> null
+        },
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            Modifier.semantics { selected = chosen }
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             if (note.title.isNotBlank()) {
                 Text(
                     note.title.trim(),

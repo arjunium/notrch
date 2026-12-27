@@ -1,10 +1,13 @@
 package com.notrch.app.data
 
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
 
@@ -14,9 +17,15 @@ data class Note(
     val title: String = "",
     val body: String = "",
     val modified: Long = 0,
+    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val archived: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val trashed: Boolean = false,
+    @ColumnInfo(defaultValue = "'DEFAULT'") val color: NoteColor = NoteColor.DEFAULT,
 ) {
     fun isBlank() = title.isBlank() && body.isBlank()
 }
+
+enum class NoteColor { DEFAULT, ROSE, PEACH, HONEY, MINT, SKY, LILAC }
 
 @Dao
 interface NotesDao {
@@ -24,13 +33,25 @@ interface NotesDao {
     suspend fun load(): List<Note>
 
     @Upsert
-    suspend fun save(note: Note)
+    suspend fun save(notes: List<Note>)
 
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Transaction
+    suspend fun applyChanges(changes: List<Note>) {
+        val (removed, saved) = changes.partition { it.isBlank() }
+        if (saved.isNotEmpty()) save(saved)
+        removed.forEach { delete(it.id) }
+    }
 }
 
-@Database(entities = [Note::class], version = 1, exportSchema = true)
+@Database(
+    entities = [Note::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    exportSchema = true,
+)
 abstract class NotesDatabase : RoomDatabase() {
     abstract fun notes(): NotesDao
 }

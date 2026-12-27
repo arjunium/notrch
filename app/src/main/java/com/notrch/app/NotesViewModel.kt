@@ -10,7 +10,10 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.notrch.app.data.Note
+import com.notrch.app.data.NoteColor
 import java.io.IOException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -40,7 +43,52 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun edit(note: Note) = store.update(note)
-    fun delete(id: String) = store.update(Note(id))
+    private val messages = Channel<MoveReceipt>(Channel.CONFLATED)
+    val moves = messages.receiveAsFlow()
+
+    fun edit(note: Note) = store.update(listOf(note.copy(modified = System.currentTimeMillis())))
+
+    private fun selected(ids: Set<String>) = state.value.notes.orEmpty().filter { it.id in ids }
+
+    fun pin(ids: Set<String>, pinned: Boolean) {
+        store.update(selected(ids).filterNot { it.trashed || it.archived }.map { it.copy(pinned = pinned) })
+    }
+
+    fun color(ids: Set<String>, color: NoteColor) {
+        store.update(selected(ids).filterNot { it.trashed }.map { it.copy(color = color) })
+    }
+
+    fun move(ids: Set<String>, move: Move) {
+        val before = selected(ids).filter { it.trashed == (move == Move.RESTORE) }
+        if (before.isEmpty()) return
+        store.update(before.map { note ->
+            when (move) {
+                Move.ARCHIVE -> note.copy(archived = true, pinned = false)
+                Move.UNARCHIVE -> note.copy(archived = false)
+                Move.TRASH -> note.copy(trashed = true)
+                Move.RESTORE -> note.copy(trashed = false)
+            }
+        })
+        messages.trySend(MoveReceipt(move, before.associateBy { it.id }))
+    }
+
+    fun undo(receipt: MoveReceipt) {
+        store.update(selected(receipt.before.keys).map { note ->
+            val old = receipt.before.getValue(note.id)
+            note.copy(archived = old.archived, trashed = old.trashed, pinned = old.pinned)
+        })
+    }
+
+    fun deleteForever(ids: Set<String>) {
+        store.update(selected(ids).filter { it.trashed }.map { Note(it.id) })
+    }
+
     fun retry() = store.retry()
 }
+
+enum class Move(val message: Int) {
+    ARCHIVE(R.string.archived), UNARCHIVE(R.string.unarchived),
+    TRASH(R.string.trashed), RESTORE(R.string.restored),
+}
+
+data class MoveReceipt(val move: Move, val before: Map<String, Note>)

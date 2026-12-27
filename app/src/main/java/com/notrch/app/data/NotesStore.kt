@@ -26,10 +26,12 @@ class NotesStore(private val dao: NotesDao) {
                 try {
                     if (current.value.notes == null) current.value = NotesState(dao.load())
                     while (pending.isNotEmpty()) {
-                        val note = pending.values.first()
-                        if (note.isBlank()) dao.delete(note.id) else dao.save(note)
+                        val batch = pending.values.toList()
+                        dao.applyChanges(batch)
                         // A newer edit may have arrived while Room was writing.
-                        if (pending[note.id] === note) pending.remove(note.id)
+                        for (note in batch) {
+                            if (pending[note.id] === note) pending.remove(note.id)
+                        }
                     }
                     current.value = current.value.copy(storageError = false)
                 } catch (e: CancellationException) {
@@ -47,13 +49,13 @@ class NotesStore(private val dao: NotesDao) {
         wake.trySend(Unit)
     }
 
-    fun update(note: Note) {
+    fun update(changes: List<Note>) {
         val notes = current.value.notes ?: return
-        val remaining = notes.filterNot { it.id == note.id }
-        val edited = note.copy(modified = System.currentTimeMillis())
-        val next = if (edited.isBlank()) remaining else listOf(edited) + remaining
+        val ids = changes.mapTo(mutableSetOf()) { it.id }
+        val next = (changes.filterNot { it.isBlank() } + notes.filterNot { it.id in ids })
+            .sortedByDescending { it.modified }
         current.value = current.value.copy(notes = next)
-        pending[edited.id] = edited
+        changes.associateByTo(pending) { it.id }
         wake.trySend(Unit)
     }
 }

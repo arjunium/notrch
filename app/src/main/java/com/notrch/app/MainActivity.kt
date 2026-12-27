@@ -52,6 +52,7 @@ private fun NotesApp(model: NotesViewModel = viewModel()) {
                 composable("home") {
                     val isList by model.isList.collectAsStateWithLifecycle()
                     HomeScreen(
+                        model = model,
                         notes = notes,
                         isList = isList,
                         onToggleLayout = model::toggleLayout,
@@ -65,8 +66,12 @@ private fun NotesApp(model: NotesViewModel = viewModel()) {
                         initial = notes.find { it.id == id } ?: Note(id),
                         onEdit = model::edit,
                         onBack = { nav.popBackStack() },
+                        onMove = {
+                            model.move(setOf(id), it)
+                            nav.popBackStack()
+                        },
                         onDelete = {
-                            model.delete(id)
+                            model.deleteForever(setOf(id))
                             nav.popBackStack()
                         },
                     )
