@@ -9,6 +9,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
 import androidx.room.Upsert
 
 @Entity(tableName = "notes")
@@ -21,8 +22,9 @@ data class Note(
     @ColumnInfo(defaultValue = "0") val archived: Boolean = false,
     @ColumnInfo(defaultValue = "0") val trashed: Boolean = false,
     @ColumnInfo(defaultValue = "'DEFAULT'") val color: NoteColor = NoteColor.DEFAULT,
+    val checklist: List<ChecklistItem>? = null,
 ) {
-    fun isBlank() = title.isBlank() && body.isBlank()
+    fun isBlank() = title.isBlank() && body.isBlank() && checklist.orEmpty().all { it.text.isBlank() }
 }
 
 enum class NoteColor { DEFAULT, ROSE, PEACH, HONEY, MINT, SKY, LILAC }
@@ -48,10 +50,11 @@ interface NotesDao {
 
 @Database(
     entities = [Note::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
     exportSchema = true,
 )
+@TypeConverters(ChecklistConverter::class)
 abstract class NotesDatabase : RoomDatabase() {
     abstract fun notes(): NotesDao
 }

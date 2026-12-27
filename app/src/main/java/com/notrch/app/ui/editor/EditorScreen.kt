@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.notrch.app.Move
 import com.notrch.app.R
+import com.notrch.app.data.ChecklistItem
 import com.notrch.app.data.Note
 import com.notrch.app.ui.ActionIcon
 import com.notrch.app.ui.ArchiveAction
@@ -75,18 +76,37 @@ fun EditorScreen(
             singleLine = true,
             colors = colors,
         )
-        TextField(
-            value = draft.body,
-            readOnly = draft.trashed,
-            onValueChange = { edit(draft.copy(body = it)) },
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            placeholder = { Text(stringResource(R.string.body)) },
-            textStyle = MaterialTheme.typography.bodyLarge,
-            colors = colors,
-        )
+        val items = draft.checklist
+        if (items == null) {
+            TextField(
+                value = draft.body,
+                readOnly = draft.trashed,
+                onValueChange = { edit(draft.copy(body = it)) },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                placeholder = { Text(stringResource(R.string.body)) },
+                textStyle = MaterialTheme.typography.bodyLarge,
+                colors = colors,
+            )
+        } else {
+            ChecklistEditor(
+                items = items,
+                readOnly = draft.trashed,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                onChange = { edit(draft.copy(checklist = it)) },
+            )
+        }
         if (!draft.trashed) {
             Row(Modifier.fillMaxWidth()) {
                 ColorAction(draft.color) { edit(draft.copy(color = it)) }
+                if (items == null) {
+                    ActionIcon(R.drawable.checklist, R.string.make_checklist) {
+                        edit(draft.copy(body = "", checklist = draft.body.lines().map { ChecklistItem(it) }))
+                    }
+                } else {
+                    ConvertToTextAction(items) {
+                        edit(draft.copy(body = items.joinToString("\n") { it.text }, checklist = null))
+                    }
+                }
                 Spacer(Modifier.weight(1f))
                 if (!draft.isBlank()) {
                     ActionIcon(R.drawable.trash, R.string.to_trash) { onMove(Move.TRASH) }

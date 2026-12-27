@@ -47,11 +47,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.notrch.app.Move
 import com.notrch.app.NotesViewModel
 import com.notrch.app.R
 import com.notrch.app.data.Note
+import com.notrch.app.data.ChecklistItem
 import com.notrch.app.data.NoteColor
 import com.notrch.app.ui.ActionIcon
 import com.notrch.app.ui.ArchiveAction
@@ -86,9 +88,10 @@ fun HomeScreen(
     var selection by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val results = remember(notes, query, folder) {
         val term = query.trim()
-        notes.filter {
-            folder.includes(it) && (term.isEmpty() ||
-                it.title.contains(term, ignoreCase = true) || it.body.contains(term, ignoreCase = true))
+        notes.filter { note ->
+            folder.includes(note) && (term.isEmpty() ||
+                note.title.contains(term, ignoreCase = true) || note.body.contains(term, ignoreCase = true) ||
+                note.checklist.orEmpty().any { it.text.contains(term, ignoreCase = true) })
         }
     }
     val selected = results.filter { it.id in selection }
@@ -311,7 +314,9 @@ private fun NoteCard(note: Note, chosen: Boolean, onClick: () -> Unit, onLongCli
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (note.body.isNotBlank()) {
+            if (note.checklist != null) {
+                ChecklistPreview(note.checklist)
+            } else if (note.body.isNotBlank()) {
                 Text(
                     note.body.trim(),
                     style = MaterialTheme.typography.bodyMedium,
@@ -321,5 +326,30 @@ private fun NoteCard(note: Note, chosen: Boolean, onClick: () -> Unit, onLongCli
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ChecklistPreview(items: List<ChecklistItem>) {
+    val visible = items.filter { it.text.isNotBlank() }
+    visible.take(4).forEach { item ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(
+                painterResource(if (item.checked) R.drawable.checked_box else R.drawable.empty_box),
+                stringResource(if (item.checked) R.string.checked else R.string.unchecked),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                item.text,
+                style = MaterialTheme.typography.bodyMedium,
+                textDecoration = if (item.checked) TextDecoration.LineThrough else TextDecoration.None,
+                color = if (item.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    if (visible.size > 4) {
+        Text(stringResource(R.string.more_items, visible.size - 4), style = MaterialTheme.typography.labelSmall)
     }
 }
