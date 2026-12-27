@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.notrch.app.R
+import com.notrch.app.ui.ActionIcon
 import com.notrch.app.ui.theme.glass
 
 @Composable
@@ -43,9 +44,7 @@ fun NotesSearchBar(
             Modifier.fillMaxWidth().padding(horizontal = 4.dp).heightIn(min = 56.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onMenu) {
-                Icon(painterResource(R.drawable.menu), stringResource(R.string.open_menu))
-            }
+            ActionIcon(R.drawable.menu, R.string.open_menu, onMenu)
             BasicTextField(
                 value = query,
                 onValueChange = onQuery,
@@ -67,12 +66,11 @@ fun NotesSearchBar(
                     Icon(painterResource(R.drawable.add), stringResource(R.string.clear_search), Modifier.rotate(45f))
                 }
             }
-            IconButton(onClick = onToggleLayout) {
-                Icon(
-                    painterResource(if (isList) R.drawable.grid else R.drawable.list_view),
-                    stringResource(if (isList) R.string.show_grid else R.string.show_list),
-                )
-            }
+            ActionIcon(
+                if (isList) R.drawable.grid else R.drawable.list_view,
+                if (isList) R.string.show_grid else R.string.show_list,
+                onToggleLayout,
+            )
         }
     }
 }

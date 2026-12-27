@@ -2,11 +2,18 @@ package com.notrch.app.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +36,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ripple
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,6 +70,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -87,6 +95,7 @@ import com.notrch.app.ui.TrashActions
 import com.notrch.app.ui.backgroundColor
 import com.notrch.app.ui.theme.glass
 import com.notrch.app.ui.theme.glassBackground
+import com.notrch.app.ui.theme.pressBounce
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -242,20 +251,31 @@ fun HomeScreen(
                     )
                 }
             }
-            if (folder == Folder.NOTES && selected.isEmpty()) {
-                FloatingActionButton(
-                    onClick = { clearSearch(); onNew(activeLabel?.id) },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
-                        .glass(RoundedCornerShape(18.dp), MaterialTheme.colorScheme.primaryContainer.copy(0.66f)),
-                    shape = RoundedCornerShape(18.dp),
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    Icon(painterResource(R.drawable.add), stringResource(R.string.new_note))
-                }
+            AnimatedVisibility(
+                visible = folder == Folder.NOTES && selected.isEmpty(),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+                enter = scaleIn(spring(dampingRatio = 0.62f, stiffness = 460f), initialScale = 0.55f),
+                exit = scaleOut(tween(120), targetScale = 0.7f) + fadeOut(tween(120)),
+            ) {
+                NewNoteButton { clearSearch(); onNew(activeLabel?.id) }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp))
         }
+    }
+}
+
+@Composable
+private fun NewNoteButton(onClick: () -> Unit) {
+    val interactions = remember { MutableInteractionSource() }
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier.size(56.dp)
+            .pressBounce(interactions)
+            .glass(RoundedCornerShape(18.dp), colors.primaryContainer.copy(alpha = 0.66f))
+            .clickable(interactions, ripple(), role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.add), stringResource(R.string.new_note), tint = colors.onPrimaryContainer)
     }
 }
 
@@ -353,12 +373,15 @@ private fun NotesDrawer(
 @Composable
 private fun DrawerEntry(name: String, icon: Int, selected: Boolean = false, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val interactions = remember { MutableInteractionSource() }
     NavigationDrawerItem(
+        interactionSource = interactions,
         label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         badge = { Icon(painterResource(icon), null, tint = if (selected) colors.primary else colors.onSurfaceVariant) },
         selected = selected,
         onClick = onClick,
         modifier = Modifier.padding(horizontal = 12.dp)
+            .pressBounce(interactions, 0.965f)
             .then(if (selected) Modifier.glass(tint = colors.primary.copy(0.12f)) else Modifier),
         colors = NavigationDrawerItemDefaults.colors(
             selectedContainerColor = Color.Transparent,
@@ -444,7 +467,7 @@ private fun NotesGrid(
                     note, state.labels.filter { it.id in assigned }, note.id in selection,
                     onClick = { onClick(note.id) },
                     onLongClick = { onLongClick(note.id) },
-                    modifier = Modifier.animateItem(placementSpec = tween(220)),
+                    modifier = Modifier.animateItem(placementSpec = spring(dampingRatio = 0.72f, stiffness = 500f)),
                 )
             }
         }
@@ -461,9 +484,10 @@ private fun NoteCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(12.dp)
+    val interactions = remember { MutableInteractionSource() }
     val tint = if (note.color == NoteColor.DEFAULT) Color.Transparent else note.color.backgroundColor().copy(0.79f)
     Surface(
-        modifier = modifier.fillMaxWidth().glass(shape, tint),
+        modifier = modifier.fillMaxWidth().pressBounce(interactions, 0.965f).glass(shape, tint),
         shape = shape,
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -474,7 +498,10 @@ private fun NoteCard(
     ) {
         Column(
             Modifier.semantics { selected = chosen }
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .combinedClickable(
+                    interactionSource = interactions, indication = ripple(),
+                    onClick = onClick, onLongClick = onLongClick,
+                )
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {

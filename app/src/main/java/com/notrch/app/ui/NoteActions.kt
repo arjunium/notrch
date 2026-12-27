@@ -1,6 +1,7 @@
 package com.notrch.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.notrch.app.Move
 import com.notrch.app.R
 import com.notrch.app.data.NoteColor
+import com.notrch.app.ui.theme.pressBounce
 
 private data class Swatch(val name: Int, val light: Color, val dark: Color)
 
@@ -53,7 +56,8 @@ fun NoteColor.backgroundColor(): Color {
 
 @Composable
 fun ActionIcon(icon: Int, label: Int, onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
+    val interactions = remember { MutableInteractionSource() }
+    IconButton(onClick = onClick, interactionSource = interactions, modifier = Modifier.pressBounce(interactions)) {
         Icon(painterResource(icon), stringResource(label))
     }
 }

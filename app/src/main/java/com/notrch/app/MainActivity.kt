@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -59,9 +61,14 @@ private fun NotesApp(model: NotesViewModel = viewModel()) {
             NavHost(
                 navController = nav,
                 startDestination = "home",
-                enterTransition = { fadeIn(tween(180)) + slideInVertically(tween(230)) { it / 14 } },
+                enterTransition = {
+                    fadeIn(tween(145)) +
+                        slideInVertically(spring(dampingRatio = 0.67f, stiffness = 530f)) { it / 16 }
+                },
                 exitTransition = { fadeOut(tween(120)) },
-                popEnterTransition = { fadeIn(tween(170)) },
+                popEnterTransition = {
+                    fadeIn(tween(150)) + scaleIn(spring(dampingRatio = 0.58f, stiffness = 510f), initialScale = 0.96f)
+                },
                 popExitTransition = { fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 14 } },
             ) {
                 composable("home") {
