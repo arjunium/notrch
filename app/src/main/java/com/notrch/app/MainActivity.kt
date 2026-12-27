@@ -19,6 +19,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import androidx.navigation.NavType
 import com.notrch.app.data.Note
 import com.notrch.app.ui.editor.EditorScreen
 import com.notrch.app.ui.home.HomeScreen
@@ -53,17 +55,28 @@ private fun NotesApp(model: NotesViewModel = viewModel()) {
                     val isList by model.isList.collectAsStateWithLifecycle()
                     HomeScreen(
                         model = model,
-                        notes = notes,
+                        state = state,
                         isList = isList,
                         onToggleLayout = model::toggleLayout,
-                        onNew = { nav.navigate("editor/${UUID.randomUUID()}") },
+                        onNew = { label ->
+                            val suffix = label?.let { "?label=$it" }.orEmpty()
+                            nav.navigate("editor/${UUID.randomUUID()}$suffix")
+                        },
                         onOpen = { nav.navigate("editor/$it") },
                     )
                 }
-                composable("editor/{id}") { entry ->
+                composable(
+                    "editor/{id}?label={label}",
+                    arguments = listOf(navArgument("label") { type = NavType.StringType; nullable = true }),
+                ) { entry ->
                     val id = requireNotNull(entry.arguments?.getString("id"))
+                    val note = notes.find { it.id == id }
+                    val defaultLabel = entry.arguments?.getString("label")
                     EditorScreen(
-                        initial = notes.find { it.id == id } ?: Note(id),
+                        initial = note ?: Note(id),
+                        labels = state.labels,
+                        initialLabels = if (note == null) setOfNotNull(defaultLabel) else state.assignments[id].orEmpty(),
+                        onCreateLabel = { model.saveLabel(null, it) },
                         onEdit = model::edit,
                         onBack = { nav.popBackStack() },
                         onMove = {

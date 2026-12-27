@@ -5,6 +5,8 @@ import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Transaction
@@ -29,10 +31,42 @@ data class Note(
 
 enum class NoteColor { DEFAULT, ROSE, PEACH, HONEY, MINT, SKY, LILAC }
 
+@Entity(tableName = "labels")
+data class Label(@PrimaryKey val id: String, val name: String)
+
+@Entity(
+    tableName = "note_labels",
+    primaryKeys = ["noteId", "labelId"],
+    indices = [Index("labelId")],
+    foreignKeys = [
+        ForeignKey(Note::class, ["id"], ["noteId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(Label::class, ["id"], ["labelId"], onDelete = ForeignKey.CASCADE),
+    ],
+)
+data class NoteLabel(val noteId: String, val labelId: String)
+
 @Dao
 interface NotesDao {
     @Query("SELECT * FROM notes ORDER BY modified DESC, id")
     suspend fun load(): List<Note>
+
+    @Query("SELECT * FROM labels")
+    suspend fun loadLabels(): List<Label>
+
+    @Query("SELECT * FROM note_labels")
+    suspend fun loadLinks(): List<NoteLabel>
+
+    @Upsert
+    suspend fun saveLabel(label: Label)
+
+    @Query("DELETE FROM labels WHERE id = :id")
+    suspend fun deleteLabel(id: String)
+
+    @Query("DELETE FROM note_labels WHERE noteId = :id")
+    suspend fun unlink(id: String)
+
+    @Upsert
+    suspend fun link(links: List<NoteLabel>)
 
     @Upsert
     suspend fun save(notes: List<Note>)
@@ -41,17 +75,32 @@ interface NotesDao {
     suspend fun delete(id: String)
 
     @Transaction
-    suspend fun applyChanges(changes: List<Note>) {
+    suspend fun applyChanges(
+        changes: List<Note>,
+        labels: Map<String, Label?>,
+        assignments: Map<String, Set<String>>,
+    ) {
+        for ((id, label) in labels) {
+            if (label == null) deleteLabel(id) else saveLabel(label)
+        }
         val (removed, saved) = changes.partition { it.isBlank() }
         if (saved.isNotEmpty()) save(saved)
         removed.forEach { delete(it.id) }
+        for ((id, labelIds) in assignments) {
+            unlink(id)
+            if (labelIds.isNotEmpty()) link(labelIds.map { NoteLabel(id, it) })
+        }
     }
 }
 
 @Database(
-    entities = [Note::class],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    entities = [Note::class, Label::class, NoteLabel::class],
+    version = 4,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+    ],
     exportSchema = true,
 )
 @TypeConverters(ChecklistConverter::class)

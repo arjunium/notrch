@@ -1,6 +1,8 @@
 package com.notrch.app.ui.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,6 +29,9 @@ import com.notrch.app.Move
 import com.notrch.app.R
 import com.notrch.app.data.ChecklistItem
 import com.notrch.app.data.Note
+import com.notrch.app.data.Label
+import com.notrch.app.ui.LabelAction
+import com.notrch.app.ui.LabelChips
 import com.notrch.app.ui.ActionIcon
 import com.notrch.app.ui.ArchiveAction
 import com.notrch.app.ui.ColorAction
@@ -36,15 +42,19 @@ import com.notrch.app.ui.backgroundColor
 @Composable
 fun EditorScreen(
     initial: Note,
-    onEdit: (Note) -> Unit,
+    labels: List<Label>,
+    initialLabels: Set<String>,
+    onCreateLabel: (String) -> Label?,
+    onEdit: (Note, Set<String>) -> Unit,
     onBack: () -> Unit,
     onMove: (Move) -> Unit,
     onDelete: () -> Unit,
 ) {
     var draft by remember(initial.id) { mutableStateOf(initial) }
+    var labelIds by rememberSaveable(initial.id) { mutableStateOf(initialLabels.toList()) }
     fun edit(note: Note) {
         draft = note
-        onEdit(note)
+        onEdit(note, labelIds.toSet())
     }
 
     Column(Modifier.background(draft.color.backgroundColor()).padding(horizontal = 8.dp)) {
@@ -95,9 +105,17 @@ fun EditorScreen(
                 onChange = { edit(draft.copy(checklist = it)) },
             )
         }
+        LabelChips(
+            labels.filter { it.id in labelIds },
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+        )
         if (!draft.trashed) {
             Row(Modifier.fillMaxWidth()) {
                 ColorAction(draft.color) { edit(draft.copy(color = it)) }
+                LabelAction(labels, listOf(labelIds.toSet()), onCreateLabel) { add, remove ->
+                    labelIds = (labelIds.toSet() + add - remove).toList()
+                    edit(draft)
+                }
                 if (items == null) {
                     ActionIcon(R.drawable.checklist, R.string.make_checklist) {
                         edit(draft.copy(body = "", checklist = draft.body.lines().map { ChecklistItem(it) }))

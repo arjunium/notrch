@@ -3,6 +3,8 @@ package com.notrch.app.ui.home
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -40,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -53,6 +57,11 @@ import com.notrch.app.Move
 import com.notrch.app.NotesViewModel
 import com.notrch.app.R
 import com.notrch.app.data.Note
+import com.notrch.app.data.Label
+import com.notrch.app.data.NotesState
+import com.notrch.app.ui.LabelAction
+import com.notrch.app.ui.LabelChips
+import com.notrch.app.ui.ManageLabels
 import com.notrch.app.data.ChecklistItem
 import com.notrch.app.data.NoteColor
 import com.notrch.app.ui.ActionIcon
@@ -77,19 +86,24 @@ private enum class Folder(val label: Int) {
 @Composable
 fun HomeScreen(
     model: NotesViewModel,
-    notes: List<Note>,
+    state: NotesState,
     isList: Boolean,
     onToggleLayout: () -> Unit,
-    onNew: () -> Unit,
+    onNew: (String?) -> Unit,
     onOpen: (String) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var folder by rememberSaveable { mutableStateOf(Folder.NOTES) }
     var selection by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val results = remember(notes, query, folder) {
+    var labelId by rememberSaveable { mutableStateOf<String?>(null) }
+    var managing by rememberSaveable { mutableStateOf(false) }
+    val activeLabel = state.labels.find { it.id == labelId }
+    val results = remember(state, query, folder, activeLabel) {
         val term = query.trim()
-        notes.filter { note ->
-            folder.includes(note) && (term.isEmpty() ||
+        state.notes.orEmpty().filter { note ->
+            folder.includes(note) &&
+                (activeLabel == null || activeLabel.id in state.assignments[note.id].orEmpty()) &&
+                (term.isEmpty() ||
                 note.title.contains(term, ignoreCase = true) || note.body.contains(term, ignoreCase = true) ||
                 note.checklist.orEmpty().any { it.text.contains(term, ignoreCase = true) })
         }
@@ -119,12 +133,16 @@ fun HomeScreen(
         snackbar.currentSnackbarData?.dismiss()
         selection = if (id in selection) selection - id else selection + id
     }
-    BackHandler(drawer.isClosed && (selected.isNotEmpty() || query.isNotEmpty() || folder != Folder.NOTES)) {
+    BackHandler(drawer.isClosed && (selected.isNotEmpty() || query.isNotEmpty() || folder != Folder.NOTES || activeLabel != null)) {
         when {
             selected.isNotEmpty() -> selection = emptyList()
             query.isNotEmpty() -> clearSearch()
+            activeLabel != null -> labelId = null
             else -> folder = Folder.NOTES
         }
+    }
+    if (managing) {
+        ManageLabels(state.labels, model::saveLabel, model::deleteLabel) { managing = false }
     }
 
     ModalNavigationDrawer(
@@ -133,15 +151,19 @@ fun HomeScreen(
         drawerContent = {
             NotesDrawer(
                 folder = folder,
-                onFolder = {
-                    folder = it
+                labels = state.labels,
+                activeLabel = activeLabel,
+                onManage = { managing = true },
+                onFolder = { next, label ->
+                    folder = next
+                    labelId = label?.id
                     clearSearch()
                     scope.launch { drawer.close() }
                 },
                 onNew = {
                     folder = Folder.NOTES
                     clearSearch()
-                    scope.launch { drawer.close(); onNew() }
+                    scope.launch { drawer.close(); onNew(activeLabel?.id) }
                 },
             )
         },
@@ -149,7 +171,7 @@ fun HomeScreen(
         Box(Modifier.fillMaxSize()) {
             Column {
                 if (selected.isNotEmpty()) {
-                    SelectionBar(selected, folder, model) { selection = emptyList() }
+                    SelectionBar(selected, folder, model, state) { selection = emptyList() }
                 } else NotesSearchBar(
                     query = query,
                     onQuery = { query = it },
@@ -161,6 +183,18 @@ fun HomeScreen(
                     },
                 )
                 if (folder != Folder.NOTES) SectionTitle(folder.label)
+                if (activeLabel != null) {
+                    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.label), null)
+                        Text(
+                            activeLabel.name, Modifier.weight(1f).padding(start = 8.dp),
+                            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        IconButton(onClick = { labelId = null }) {
+                            Icon(painterResource(R.drawable.add), stringResource(R.string.clear_label), Modifier.rotate(45f))
+                        }
+                    }
+                }
                 if (results.isEmpty() && query.isNotBlank()) {
                     Text(
                         stringResource(R.string.no_matches),
@@ -170,6 +204,7 @@ fun HomeScreen(
                 } else {
                     NotesGrid(
                         notes = results,
+                        state = state,
                         isList = isList,
                         showPins = folder == Folder.NOTES,
                         selection = selection,
@@ -180,7 +215,7 @@ fun HomeScreen(
             }
             if (folder == Folder.NOTES && selected.isEmpty()) {
                 FloatingActionButton(
-                    onClick = { clearSearch(); onNew() },
+                    onClick = { clearSearch(); onNew(activeLabel?.id) },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
                 ) {
                     Icon(painterResource(R.drawable.add), stringResource(R.string.new_note))
@@ -192,33 +227,58 @@ fun HomeScreen(
 }
 
 @Composable
-private fun NotesDrawer(folder: Folder, onFolder: (Folder) -> Unit, onNew: () -> Unit) {
+private fun NotesDrawer(
+    folder: Folder,
+    labels: List<Label>,
+    activeLabel: Label?,
+    onManage: () -> Unit,
+    onFolder: (Folder, Label?) -> Unit,
+    onNew: () -> Unit,
+) {
     ModalDrawerSheet {
-        Text(
-            stringResource(R.string.app_name),
-            modifier = Modifier.padding(24.dp),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Folder.entries.forEach { item ->
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text(
+                stringResource(R.string.app_name),
+                modifier = Modifier.padding(24.dp),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Folder.entries.forEach { item ->
+                NavigationDrawerItem(
+                    label = { Text(stringResource(item.label)) },
+                    selected = folder == item && activeLabel == null,
+                    onClick = { onFolder(item, null) },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            }
             NavigationDrawerItem(
-                label = { Text(stringResource(item.label)) },
-                selected = folder == item,
-                onClick = { onFolder(item) },
+                label = { Text(stringResource(R.string.new_note)) },
+                selected = false,
+                onClick = onNew,
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
+            NavigationDrawerItem(
+                label = { Text(stringResource(R.string.manage_labels)) },
+                icon = { Icon(painterResource(R.drawable.edit), null) },
+                selected = false,
+                onClick = onManage,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+            labels.forEach { label ->
+                NavigationDrawerItem(
+                    label = { Text(label.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    icon = { Icon(painterResource(R.drawable.label), null) },
+                    selected = activeLabel == label,
+                    onClick = { onFolder(Folder.NOTES, label) },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            }
         }
-        NavigationDrawerItem(
-            label = { Text(stringResource(R.string.new_note)) },
-            selected = false,
-            onClick = onNew,
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
     }
 }
 
 @Composable
-private fun SelectionBar(notes: List<Note>, folder: Folder, model: NotesViewModel, close: () -> Unit) {
+private fun SelectionBar(notes: List<Note>, folder: Folder, model: NotesViewModel, state: NotesState, close: () -> Unit) {
     val ids = notes.mapTo(mutableSetOf()) { it.id }
     fun move(action: Move) {
         model.move(ids, action)
@@ -241,6 +301,12 @@ private fun SelectionBar(notes: List<Note>, folder: Folder, model: NotesViewMode
                 model.color(ids, it)
                 close()
             }
+            LabelAction(
+                state.labels, ids.map { state.assignments[it].orEmpty() }, { model.saveLabel(null, it) },
+            ) { add, remove ->
+                model.assignLabels(ids, add, remove)
+                close()
+            }
             ArchiveAction(folder == Folder.ARCHIVE, ::move)
             ActionIcon(R.drawable.trash, R.string.to_trash) { move(Move.TRASH) }
         }
@@ -260,6 +326,7 @@ private fun SectionTitle(label: Int) {
 @Composable
 private fun NotesGrid(
     notes: List<Note>,
+    state: NotesState,
     isList: Boolean,
     showPins: Boolean,
     selection: List<String>,
@@ -281,14 +348,16 @@ private fun NotesGrid(
                 }
             }
             items(group, key = { it.id }) { note ->
-                NoteCard(note, note.id in selection, { onClick(note.id) }, { onLongClick(note.id) })
+                val assigned = state.assignments[note.id].orEmpty()
+                NoteCard(note, state.labels.filter { it.id in assigned }, note.id in selection,
+                    { onClick(note.id) }, { onLongClick(note.id) })
             }
         }
     }
 }
 
 @Composable
-private fun NoteCard(note: Note, chosen: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun NoteCard(note: Note, labels: List<Label>, chosen: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -325,6 +394,7 @@ private fun NoteCard(note: Note, chosen: Boolean, onClick: () -> Unit, onLongCli
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            LabelChips(labels)
         }
     }
 }

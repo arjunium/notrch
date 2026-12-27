@@ -10,6 +10,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.notrch.app.data.Note
+import com.notrch.app.data.Label
+import java.util.UUID
 import com.notrch.app.data.NoteColor
 import java.io.IOException
 import kotlinx.coroutines.channels.Channel
@@ -46,7 +48,27 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     private val messages = Channel<MoveReceipt>(Channel.CONFLATED)
     val moves = messages.receiveAsFlow()
 
-    fun edit(note: Note) = store.update(listOf(note.copy(modified = System.currentTimeMillis())))
+    fun edit(note: Note, labels: Set<String>) {
+        store.update(listOf(note.copy(modified = System.currentTimeMillis())), mapOf(note.id to labels))
+    }
+
+    fun saveLabel(id: String?, name: String): Label? {
+        val trimmed = name.trim()
+        if (trimmed.isBlank() || state.value.labels.any {
+                it.id != id && it.name.equals(trimmed, ignoreCase = true)
+            }) return null
+        val label = Label(id ?: UUID.randomUUID().toString(), trimmed)
+        store.changeLabel(label.id, label)
+        return label
+    }
+
+    fun deleteLabel(id: String) = store.changeLabel(id, null)
+
+    fun assignLabels(ids: Set<String>, add: Set<String>, remove: Set<String>) {
+        val notes = selected(ids).filterNot { it.trashed }
+        val assignments = state.value.assignments
+        store.update(emptyList(), notes.associate { it.id to (assignments[it.id].orEmpty() + add - remove) })
+    }
 
     private fun selected(ids: Set<String>) = state.value.notes.orEmpty().filter { it.id in ids }
 
