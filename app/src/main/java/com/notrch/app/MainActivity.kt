@@ -50,8 +50,11 @@ private fun NotesApp(model: NotesViewModel = viewModel()) {
             val notes = state.notes ?: return@Column
             NavHost(navController = nav, startDestination = "home") {
                 composable("home") {
+                    val isList by model.isList.collectAsStateWithLifecycle()
                     HomeScreen(
                         notes = notes,
+                        isList = isList,
+                        onToggleLayout = model::toggleLayout,
                         onNew = { nav.navigate("editor/${UUID.randomUUID()}") },
                         onOpen = { nav.navigate("editor/$it") },
                     )

@@ -1,6 +1,13 @@
 <resources>
     <string name="app_name">notrch</string>
     <string name="new_note">New note</string>
+    <string name="notes">Notes</string>
+    <string name="open_menu">Open menu</string>
+    <string name="search_notes">Search notes</string>
+    <string name="clear_search">Clear search</string>
+    <string name="no_matches">No matching notes</string>
+    <string name="show_grid">Switch to grid</string>
+    <string name="show_list">Switch to list</string>
     <string name="title">Title</string>
     <string name="body">Write a note</string>
     <string name="back">Back</string>
