@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -304,11 +305,15 @@ private fun NotesDrawer(
     onNew: () -> Unit,
 ) {
     val dark = isSystemInDarkTheme()
-    val shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
+    val shape = RoundedCornerShape(26.dp)
     val colors = MaterialTheme.colorScheme
     ModalDrawerSheet(
         modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(0.86f)
+            // Inset the panel itself so its glass edge never crosses the system bars.
+            .safeDrawingPadding()
+            .padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
             .glass(shape, colors.surface.copy(alpha = if (android.os.Build.VERSION.SDK_INT >= 31) 0.72f else 0.94f)),
+        windowInsets = WindowInsets(0),
         drawerShape = shape,
         drawerContainerColor = Color.Transparent,
         drawerContentColor = colors.onSurface,

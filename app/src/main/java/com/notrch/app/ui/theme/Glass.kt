@@ -17,10 +17,10 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun Modifier.glassBackground(base: Color = MaterialTheme.colorScheme.surface): Modifier {
-    val dark = isSystemInDarkTheme()
-    val mint = if (dark) Color(0xFF1B8378) else Color(0xFF6DE0C8)
+    if (isSystemInDarkTheme()) return background(Color.Black)
+    val mint = Color(0xFF6DE0C8)
     val blue = MaterialTheme.colorScheme.primary
-    val lilac = if (dark) Color(0xFF7662AB) else Color(0xFFBFA7F9)
+    val lilac = Color(0xFFBFA7F9)
     return background(base).drawWithCache {
         fun glow(color: Color, alpha: Float, x: Float, y: Float) = Brush.radialGradient(
             colors = listOf(color.copy(alpha = alpha), color.copy(alpha = 0f)),

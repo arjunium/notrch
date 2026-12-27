@@ -23,5 +23,23 @@ fun NotrchTheme(content: @Composable () -> Unit) {
     } else {
         if (dark) DarkColors else LightColors
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    val scheme = if (dark) {
+        colors.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceDim = Color.Black,
+            surfaceBright = Color(0xFF383838),
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = Color(0xFF0D0D0D),
+            surfaceContainer = Color(0xFF151515),
+            surfaceContainerHigh = Color(0xFF1E1E1E),
+            surfaceContainerHighest = Color(0xFF292929),
+            surfaceVariant = Color(0xFF272727),
+            surfaceTint = Color.Transparent,
+            onBackground = Color(0xFFF5F5F5),
+            onSurface = Color(0xFFF5F5F5),
+            onSurfaceVariant = Color(0xFFCBCBCB),
+        )
+    } else colors
+    MaterialTheme(colorScheme = scheme, content = content)
 }
