@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">notrch</string>
+    <string name="new_note">New note</string>
+    <string name="title">Title</string>
+    <string name="body">Write a note</string>
+    <string name="back">Back</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete_question">Delete note?</string>
+    <string name="delete_warning">This permanently deletes this note.</string>
+    <string name="storage_error">Couldn’t access notes. Tap to retry.</string>
 </resources>
