@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -26,12 +29,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -50,6 +55,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -77,11 +84,15 @@ import com.notrch.app.ui.ColorAction
 import com.notrch.app.ui.PinAction
 import com.notrch.app.ui.TrashActions
 import com.notrch.app.ui.backgroundColor
+import com.notrch.app.ui.theme.glass
+import com.notrch.app.ui.theme.glassBackground
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-private enum class Folder(val label: Int) {
-    NOTES(R.string.notes), ARCHIVE(R.string.archive), TRASH(R.string.trash);
+private enum class Folder(val label: Int, val icon: Int) {
+    NOTES(R.string.notes, R.drawable.note),
+    ARCHIVE(R.string.archive, R.drawable.archive),
+    TRASH(R.string.trash, R.drawable.trash);
 
     fun includes(note: Note) = when (this) {
         NOTES -> !note.trashed && !note.archived
@@ -154,6 +165,7 @@ fun HomeScreen(
 
     ModalNavigationDrawer(
         drawerState = drawer,
+        scrimColor = Color.Black.copy(alpha = 0.27f),
         gesturesEnabled = selected.isEmpty(),
         drawerContent = {
             NotesDrawer(
@@ -175,7 +187,12 @@ fun HomeScreen(
             )
         },
     ) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val behindDrawer = drawer.isOpen || drawer.targetValue == DrawerValue.Open
+        Box(
+            Modifier.fillMaxSize()
+                .then(if (behindDrawer) Modifier.blur(16.dp) else Modifier)
+                .glassBackground().safeDrawingPadding(),
+        ) {
             Column {
                 if (selected.isNotEmpty()) {
                     SelectionBar(selected, folder, model, state) { selection = emptyList() }
@@ -227,7 +244,11 @@ fun HomeScreen(
             if (folder == Folder.NOTES && selected.isEmpty()) {
                 FloatingActionButton(
                     onClick = { clearSearch(); onNew(activeLabel?.id) },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
+                        .glass(RoundedCornerShape(18.dp), MaterialTheme.colorScheme.primaryContainer.copy(0.66f)),
+                    shape = RoundedCornerShape(18.dp),
+                    containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ) {
                     Icon(painterResource(R.drawable.add), stringResource(R.string.new_note))
                 }
@@ -282,46 +303,64 @@ private fun NotesDrawer(
     onFolder: (Folder, Label?) -> Unit,
     onNew: () -> Unit,
 ) {
-    ModalDrawerSheet {
+    val dark = isSystemInDarkTheme()
+    val shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
+    val colors = MaterialTheme.colorScheme
+    ModalDrawerSheet(
+        modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(0.86f)
+            .glass(shape, colors.surface.copy(alpha = if (android.os.Build.VERSION.SDK_INT >= 31) 0.72f else 0.94f)),
+        drawerShape = shape,
+        drawerContainerColor = Color.Transparent,
+        drawerContentColor = colors.onSurface,
+    ) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text(
-                stringResource(R.string.app_name),
-                modifier = Modifier.padding(24.dp),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
+            Image(
+                painterResource(if (dark) R.drawable.wordmark_mono else R.drawable.wordmark),
+                contentDescription = stringResource(R.string.app_name),
+                modifier = Modifier.padding(start = 26.dp, top = 28.dp, bottom = 28.dp).width(136.dp),
             )
             Folder.entries.forEach { item ->
-                NavigationDrawerItem(
-                    label = { Text(stringResource(item.label)) },
+                DrawerEntry(
+                    name = stringResource(item.label),
+                    icon = item.icon,
                     selected = folder == item && activeLabel == null,
                     onClick = { onFolder(item, null) },
-                    modifier = Modifier.padding(horizontal = 12.dp),
                 )
             }
-            NavigationDrawerItem(
-                label = { Text(stringResource(R.string.new_note)) },
-                selected = false,
-                onClick = onNew,
-                modifier = Modifier.padding(horizontal = 12.dp),
+            DrawerEntry(stringResource(R.string.new_note), R.drawable.add, onClick = onNew)
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 26.dp, vertical = 12.dp),
+                color = colors.onSurface.copy(alpha = 0.13f),
             )
-            NavigationDrawerItem(
-                label = { Text(stringResource(R.string.manage_labels)) },
-                icon = { Icon(painterResource(R.drawable.edit), null) },
-                selected = false,
-                onClick = onManage,
-                modifier = Modifier.padding(horizontal = 12.dp),
-            )
+            DrawerEntry(stringResource(R.string.manage_labels), R.drawable.edit, onClick = onManage)
             labels.forEach { label ->
-                NavigationDrawerItem(
-                    label = { Text(label.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    icon = { Icon(painterResource(R.drawable.label), null) },
+                DrawerEntry(
+                    name = label.name,
+                    icon = R.drawable.label,
                     selected = activeLabel == label,
                     onClick = { onFolder(Folder.NOTES, label) },
-                    modifier = Modifier.padding(horizontal = 12.dp),
                 )
             }
         }
     }
+}
+
+@Composable
+private fun DrawerEntry(name: String, icon: Int, selected: Boolean = false, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    NavigationDrawerItem(
+        label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        badge = { Icon(painterResource(icon), null, tint = if (selected) colors.primary else colors.onSurfaceVariant) },
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier.padding(horizontal = 12.dp)
+            .then(if (selected) Modifier.glass(tint = colors.primary.copy(0.12f)) else Modifier),
+        colors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = Color.Transparent,
+            unselectedContainerColor = Color.Transparent,
+            selectedTextColor = colors.onSurface,
+        ),
+    )
 }
 
 @Composable
@@ -332,7 +371,7 @@ private fun SelectionBar(notes: List<Note>, folder: Folder, model: NotesViewMode
         close()
     }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 16.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp).glass().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ActionIcon(R.drawable.back, R.string.cancel, close)
@@ -416,14 +455,15 @@ private fun NoteCard(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val shape = RoundedCornerShape(12.dp)
+    val tint = if (note.color == NoteColor.DEFAULT) Color.Transparent else note.color.backgroundColor().copy(0.79f)
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = note.color.backgroundColor(),
+        modifier = modifier.fillMaxWidth().glass(shape, tint),
+        shape = shape,
+        color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = when {
             chosen -> BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
-            note.color == NoteColor.DEFAULT -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             else -> null
         },
     ) {

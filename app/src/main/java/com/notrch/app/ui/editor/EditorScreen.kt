@@ -30,6 +30,7 @@ import com.notrch.app.Move
 import com.notrch.app.R
 import com.notrch.app.data.ChecklistItem
 import com.notrch.app.data.Note
+import com.notrch.app.data.NoteColor
 import com.notrch.app.data.Label
 import com.notrch.app.ui.LabelAction
 import com.notrch.app.ui.LabelChips
@@ -39,6 +40,8 @@ import com.notrch.app.ui.ColorAction
 import com.notrch.app.ui.PinAction
 import com.notrch.app.ui.TrashActions
 import com.notrch.app.ui.backgroundColor
+import com.notrch.app.ui.theme.glass
+import com.notrch.app.ui.theme.glassBackground
 
 @Composable
 fun EditorScreen(
@@ -58,8 +61,10 @@ fun EditorScreen(
         onEdit(note, labelIds.toSet())
     }
 
-    Column(Modifier.background(draft.color.backgroundColor()).safeDrawingPadding().padding(horizontal = 8.dp)) {
-        Row(Modifier.fillMaxWidth()) {
+    val background = if (draft.color == NoteColor.DEFAULT) Modifier.glassBackground()
+        else Modifier.background(draft.color.backgroundColor())
+    Column(background.safeDrawingPadding().padding(horizontal = 8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).glass().padding(horizontal = 4.dp)) {
             IconButton(onClick = onBack) {
                 Icon(painterResource(R.drawable.back), stringResource(R.string.back))
             }
@@ -111,7 +116,7 @@ fun EditorScreen(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
         )
         if (!draft.trashed) {
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).glass().padding(horizontal = 4.dp)) {
                 ColorAction(draft.color) { edit(draft.copy(color = it)) }
                 LabelAction(labels, listOf(labelIds.toSet()), onCreateLabel) { add, remove ->
                     labelIds = (labelIds.toSet() + add - remove).toList()
