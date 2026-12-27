@@ -1,6 +1,8 @@
 package com.notrch.app.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
@@ -10,14 +12,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -51,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.notrch.app.Move
@@ -168,7 +175,7 @@ fun HomeScreen(
             )
         },
     ) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column {
                 if (selected.isNotEmpty()) {
                     SelectionBar(selected, folder, model, state) { selection = emptyList() }
@@ -195,11 +202,15 @@ fun HomeScreen(
                         }
                     }
                 }
-                if (results.isEmpty() && query.isNotBlank()) {
-                    Text(
-                        stringResource(R.string.no_matches),
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(24.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (results.isEmpty()) {
+                    EmptyNotes(
+                        when {
+                            query.isNotBlank() -> EmptyState.SEARCH
+                            activeLabel != null -> EmptyState.LABEL
+                            folder == Folder.ARCHIVE -> EmptyState.ARCHIVE
+                            folder == Folder.TRASH -> EmptyState.TRASH
+                            else -> EmptyState.NOTES
+                        },
                     )
                 } else {
                     NotesGrid(
@@ -222,6 +233,42 @@ fun HomeScreen(
                 }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp))
+        }
+    }
+}
+
+private enum class EmptyState(val icon: Int, val title: Int, val hint: Int) {
+    NOTES(R.drawable.note, R.string.empty_notes, R.string.empty_notes_hint),
+    ARCHIVE(R.drawable.archive, R.string.empty_archive, R.string.empty_archive_hint),
+    TRASH(R.drawable.trash, R.string.empty_trash, R.string.empty_trash_hint),
+    LABEL(R.drawable.label, R.string.empty_label, R.string.empty_label_hint),
+    SEARCH(R.drawable.search, R.string.no_matches, R.string.search_hint),
+}
+
+@Composable
+private fun EmptyNotes(state: EmptyState) {
+    Crossfade(state, animationSpec = tween(170), label = "Empty notes") { empty ->
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = 28.dp, end = 28.dp, top = 12.dp, bottom = 88.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+        ) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                Icon(painterResource(empty.icon), null, Modifier.padding(20.dp).size(36.dp))
+            }
+            Text(
+                stringResource(empty.title),
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                stringResource(empty.hint),
+                modifier = Modifier.widthIn(max = 280.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -349,17 +396,28 @@ private fun NotesGrid(
             }
             items(group, key = { it.id }) { note ->
                 val assigned = state.assignments[note.id].orEmpty()
-                NoteCard(note, state.labels.filter { it.id in assigned }, note.id in selection,
-                    { onClick(note.id) }, { onLongClick(note.id) })
+                NoteCard(
+                    note, state.labels.filter { it.id in assigned }, note.id in selection,
+                    onClick = { onClick(note.id) },
+                    onLongClick = { onLongClick(note.id) },
+                    modifier = Modifier.animateItem(placementSpec = tween(220)),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun NoteCard(note: Note, labels: List<Label>, chosen: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun NoteCard(
+    note: Note,
+    labels: List<Label>,
+    chosen: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = note.color.backgroundColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,

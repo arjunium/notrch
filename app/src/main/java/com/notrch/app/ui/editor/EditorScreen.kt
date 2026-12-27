@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +58,7 @@ fun EditorScreen(
         onEdit(note, labelIds.toSet())
     }
 
-    Column(Modifier.background(draft.color.backgroundColor()).padding(horizontal = 8.dp)) {
+    Column(Modifier.background(draft.color.backgroundColor()).safeDrawingPadding().padding(horizontal = 8.dp)) {
         Row(Modifier.fillMaxWidth()) {
             IconButton(onClick = onBack) {
                 Icon(painterResource(R.drawable.back), stringResource(R.string.back))

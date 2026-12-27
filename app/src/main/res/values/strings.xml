@@ -18,6 +18,15 @@
     <string name="search_notes">Search notes</string>
     <string name="clear_search">Clear search</string>
     <string name="no_matches">No matching notes</string>
+    <string name="search_hint">Try another word or clear your search.</string>
+    <string name="empty_notes">No notes yet</string>
+    <string name="empty_notes_hint">Tap + to write a note or start a checklist.</string>
+    <string name="empty_archive">Your archive is empty</string>
+    <string name="empty_archive_hint">Archive notes to keep them out of your main list.</string>
+    <string name="empty_trash">Trash is empty</string>
+    <string name="empty_trash_hint">Notes you move here stay until you restore or permanently delete them.</string>
+    <string name="empty_label">No notes with this label</string>
+    <string name="empty_label_hint">Tap + to create a note with this label.</string>
     <string name="show_grid">Switch to grid</string>
     <string name="show_list">Switch to list</string>
     <string name="title">Title</string>

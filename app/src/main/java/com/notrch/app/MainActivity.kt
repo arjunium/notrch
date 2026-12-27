@@ -3,9 +3,14 @@ package com.notrch.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +35,7 @@ import java.util.UUID
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
             NotrchTheme {
                 NotesApp()
@@ -43,14 +49,21 @@ private fun NotesApp(model: NotesViewModel = viewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     Surface(modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().imePadding()) {
+        Column {
             if (state.storageError) {
-                TextButton(onClick = model::retry) {
+                TextButton(onClick = model::retry, modifier = Modifier.safeDrawingPadding()) {
                     Text(stringResource(R.string.storage_error))
                 }
             }
             val notes = state.notes ?: return@Column
-            NavHost(navController = nav, startDestination = "home") {
+            NavHost(
+                navController = nav,
+                startDestination = "home",
+                enterTransition = { fadeIn(tween(180)) + slideInVertically(tween(230)) { it / 14 } },
+                exitTransition = { fadeOut(tween(120)) },
+                popEnterTransition = { fadeIn(tween(170)) },
+                popExitTransition = { fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 14 } },
+            ) {
                 composable("home") {
                     val isList by model.isList.collectAsStateWithLifecycle()
                     HomeScreen(
