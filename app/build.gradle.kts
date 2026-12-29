@@ -15,7 +15,31 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1"
+        versionName = "0.1.0"
+    }
+
+    val releaseStoreFile = providers.environmentVariable("NOTRCH_KEYSTORE_FILE").orNull
+    val releaseStorePassword = providers.environmentVariable("NOTRCH_STORE_PASSWORD").orNull
+    val releaseKeyAlias = providers.environmentVariable("NOTRCH_KEY_ALIAS").orNull
+    val releaseKeyPassword = providers.environmentVariable("NOTRCH_KEY_PASSWORD").orNull
+
+    signingConfigs {
+        if (releaseStoreFile != null && releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (signingConfigs.findByName("release") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     buildFeatures {
