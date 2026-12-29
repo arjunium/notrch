@@ -45,8 +45,30 @@ data class Label(@PrimaryKey val id: String, val name: String)
 )
 data class NoteLabel(val noteId: String, val labelId: String)
 
+@Entity(
+    tableName = "note_images",
+    indices = [Index("noteId", "position")],
+    foreignKeys = [ForeignKey(Note::class, ["id"], ["noteId"], onDelete = ForeignKey.CASCADE)],
+)
+data class NoteImage(
+    @PrimaryKey val id: String,
+    val noteId: String,
+    val filePath: String,
+    val width: Int,
+    val height: Int,
+    val position: Int,
+    val createdAt: Long,
+    val removed: Boolean = false,
+)
+
 @Dao
 interface NotesDao {
+    @Query("SELECT * FROM note_images ORDER BY noteId, position")
+    suspend fun loadImages(): List<NoteImage>
+
+    @Upsert
+    suspend fun saveImages(images: List<NoteImage>)
+
     @Query("SELECT * FROM notes ORDER BY modified DESC, id")
     suspend fun load(): List<Note>
 
@@ -77,15 +99,17 @@ interface NotesDao {
     @Transaction
     suspend fun applyChanges(
         changes: List<Note>,
+        deleted: List<String>,
+        images: List<NoteImage>,
         labels: Map<String, Label?>,
         assignments: Map<String, Set<String>>,
     ) {
         for ((id, label) in labels) {
             if (label == null) deleteLabel(id) else saveLabel(label)
         }
-        val (removed, saved) = changes.partition { it.isBlank() }
-        if (saved.isNotEmpty()) save(saved)
-        removed.forEach { delete(it.id) }
+        if (changes.isNotEmpty()) save(changes)
+        if (images.isNotEmpty()) saveImages(images)
+        deleted.forEach { delete(it) }
         for ((id, labelIds) in assignments) {
             unlink(id)
             if (labelIds.isNotEmpty()) link(labelIds.map { NoteLabel(id, it) })
@@ -94,12 +118,13 @@ interface NotesDao {
 }
 
 @Database(
-    entities = [Note::class, Label::class, NoteLabel::class],
-    version = 4,
+    entities = [Note::class, Label::class, NoteLabel::class, NoteImage::class],
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
     ],
     exportSchema = true,
 )

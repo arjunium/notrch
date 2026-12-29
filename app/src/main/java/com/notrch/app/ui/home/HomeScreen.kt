@@ -81,6 +81,8 @@ import com.notrch.app.Move
 import com.notrch.app.NotesViewModel
 import com.notrch.app.R
 import com.notrch.app.data.Note
+import com.notrch.app.data.NoteImage
+import com.notrch.app.ui.images.ImagePreview
 import com.notrch.app.data.Label
 import com.notrch.app.data.NotesState
 import com.notrch.app.ui.LabelAction
@@ -468,6 +470,7 @@ private fun NotesGrid(
                 val assigned = state.assignments[note.id].orEmpty()
                 NoteCard(
                     note, state.labels.filter { it.id in assigned }, note.id in selection,
+                    images = state.visibleImages(note.id),
                     onClick = { onClick(note.id) },
                     onLongClick = { onLongClick(note.id) },
                     modifier = Modifier.animateItem(placementSpec = spring(dampingRatio = 0.51f, stiffness = 560f)),
@@ -482,6 +485,7 @@ private fun NoteCard(
     note: Note,
     labels: List<Label>,
     chosen: Boolean,
+    images: List<NoteImage>,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -508,6 +512,10 @@ private fun NoteCard(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            ImagePreview(images)
+            if (images.isEmpty() && note.isBlank()) {
+                Text(stringResource(R.string.removed_images), style = MaterialTheme.typography.bodyMedium)
+            }
             if (note.title.isNotBlank()) {
                 Text(
                     note.title.trim(),

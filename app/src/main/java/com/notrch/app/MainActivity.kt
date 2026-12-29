@@ -93,6 +93,9 @@ private fun NotesApp(model: NotesViewModel = viewModel()) {
                     val note = notes.find { it.id == id }
                     val defaultLabel = entry.arguments?.getString("label")
                     EditorScreen(
+                        model = model,
+                        images = state.visibleImages(id),
+                        lastRemoved = state.images[id]?.lastOrNull { it.removed },
                         initial = note ?: Note(id),
                         labels = state.labels,
                         initialLabels = if (note == null) setOfNotNull(defaultLabel) else state.assignments[id].orEmpty(),

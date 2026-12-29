@@ -1,6 +1,22 @@
 <resources>
     <string name="app_name">notrch</string>
     <string name="new_note">New note</string>
+    <string name="add_image">Add image</string>
+    <string name="choose_images">Choose from gallery</string>
+    <string name="take_photo">Take a photo</string>
+    <string name="image_import_failed">Some images couldn’t be added. Check the files and available space.</string>
+    <string name="unavailable_source">Couldn’t open the camera or gallery.</string>
+    <string name="importing_images">Adding images…</string>
+    <string name="image_unavailable">Image unavailable</string>
+    <string name="open_image">View image %1$d</string>
+    <string name="image_count">%1$d / %2$d</string>
+    <string name="remove_image">Remove image</string>
+    <string name="image_removed">Image removed</string>
+    <string name="removed_images">All images removed</string>
+    <string name="restore_image">Restore removed image</string>
+    <string name="last_image_question">Move note to Trash?</string>
+    <string name="last_image_info">This image is the only content. You can restore the note and image from Trash.</string>
+    <string name="more_images">+%1$d</string>
     <string name="notes">Notes</string>
     <string name="labels">Labels</string>
     <string name="manage_labels">Manage labels</string>

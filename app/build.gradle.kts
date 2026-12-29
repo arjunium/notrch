@@ -33,6 +33,8 @@ ksp {
 }
 
 dependencies {
+    implementation(libs.coil.compose)
+    implementation(libs.androidx.exif)
     implementation(libs.datastore.preferences)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)

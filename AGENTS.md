@@ -37,3 +37,13 @@ A native Android notes app with a clean, card-based UI in the spirit of Google K
 - Drawer: Notes, labels, Archive, Trash, Settings.
 - Editor: full screen in the note's color, borderless title and body, back arrow, pin and archive on top, color and overflow actions at the bottom.
 - Use notrch's own name, icon and accent color. No Google logos or assets.
+
+## Images and drawing (milestones 8-10)
+8. Images: add from the Android Photo Picker or camera; copy into app-private storage (store file paths in Room, not image bytes); several per note; show on top of the card and editor; full-screen view; remove. Downsample large images. Delete files only when the note is permanently deleted.
+9. Whiteboard: "New drawing" on the home screen opens a blank white canvas using Compose Canvas. Pen, marker, highlighter, eraser (whole stroke), colors, stroke widths, undo/redo, clear with confirm.
+10. Draw on images: same tools over a photo. Keep the original untouched.
+
+Drawing rules:
+- Save strokes as editable data (tool, color, width, points) so drawings can be reopened, plus a rendered PNG for thumbnails.
+- Store points relative to the canvas or image, so they stay aligned on rotation and zoom.
+- Autosave on leaving the screen.

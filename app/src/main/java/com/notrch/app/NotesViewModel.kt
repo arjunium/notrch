@@ -1,6 +1,7 @@
 package com.notrch.app
 
 import android.app.Application
+import android.net.Uri
 import android.content.Context
 import android.util.Log
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -10,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.notrch.app.data.Note
+import com.notrch.app.data.NoteImage
 import com.notrch.app.data.Label
 import java.util.UUID
 import com.notrch.app.data.NoteColor
@@ -49,7 +51,11 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     val moves = messages.receiveAsFlow()
 
     fun edit(note: Note, labels: Set<String>) {
-        store.update(listOf(note.copy(modified = System.currentTimeMillis())), mapOf(note.id to labels))
+        // A cleared note with hidden attachments still owns files. Keep it recoverable in Trash.
+        val history = state.value.images[note.id].orEmpty()
+        val cleared = note.isBlank() && history.isNotEmpty() && history.all { it.removed }
+        val edited = note.copy(modified = System.currentTimeMillis(), trashed = note.trashed || cleared)
+        store.update(listOf(edited), mapOf(note.id to labels))
     }
 
     fun saveLabel(id: String?, name: String): Label? {
@@ -101,9 +107,12 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         })
     }
 
-    fun deleteForever(ids: Set<String>) {
-        store.update(selected(ids).filter { it.trashed }.map { Note(it.id) })
-    }
+    fun deleteForever(ids: Set<String>) = store.deleteForever(ids)
+    val imageStorage = store.storage
+    fun importImages(note: Note, labels: Set<String>, uris: List<Uri>, capture: String?) =
+        store.importImages(note, labels, uris, capture)
+    fun setRemoved(image: NoteImage, removed: Boolean) = store.setRemoved(image, removed)
+    fun clearImportError() = store.clearImportError()
 
     fun retry() = store.retry()
 }
