@@ -2,6 +2,7 @@ package com.notrch.app.ui.drawing
 
 import android.app.Application
 import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Offset
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -35,6 +36,8 @@ class BoardModel(app: Application, args: SavedStateHandle) : AndroidViewModel(ap
     private val undo = mutableStateListOf<List<InkStroke>>()
     private val redo = mutableStateListOf<List<InkStroke>>()
     private var saved = emptyList<InkStroke>()
+    var aspect by mutableStateOf<Float?>(null)
+        private set
     var strokes by mutableStateOf(saved)
         private set
     var ready by mutableStateOf(false)
@@ -71,6 +74,7 @@ class BoardModel(app: Application, args: SavedStateHandle) : AndroidViewModel(ap
                 }
                 val path = image?.strokePath
                 if (path != null) saved = withContext(Dispatchers.IO) { files.read(path) }
+                if (image != null && image.width != image.height) aspect = image.width.toFloat() / image.height
                 strokes = saved
                 ready = true
             } catch (e: CancellationException) {
@@ -79,6 +83,20 @@ class BoardModel(app: Application, args: SavedStateHandle) : AndroidViewModel(ap
                 failed = true
             }
         }
+    }
+
+    fun fitBoard(ratio: Float) {
+        if (photo != null || aspect != null || !ready || ratio <= 0f) return
+        aspect = ratio
+        // Center legacy square boards in the larger page without stretching their strokes.
+        if (saved.isEmpty()) return
+        val extent = Offset(minOf(1f, ratio), minOf(1f, 1f / ratio))
+        val scale = minOf(extent.x, extent.y)
+        val inset = (extent - Offset(scale, scale)) / 2f
+        saved = saved.map { stroke ->
+            InkStroke(stroke.tool, stroke.color, stroke.width * scale, stroke.points.map { it * scale + inset })
+        }
+        strokes = saved
     }
 
     fun change(next: List<InkStroke>) {
@@ -115,7 +133,7 @@ class BoardModel(app: Application, args: SavedStateHandle) : AndroidViewModel(ap
         viewModelScope.launch {
             try {
                 val previous = drawing()
-                val image = withContext(Dispatchers.IO) { files.write(id, previous, snapshot, photo) }
+                val image = withContext(Dispatchers.IO) { files.write(id, previous, snapshot, photo, aspect ?: 1f) }
                 val state = store.state.value
                 val note = state.notes.orEmpty().find { it.id == id } ?: Note(id)
                 val links = if (previous == null && label != null && state.labels.any { it.id == label })

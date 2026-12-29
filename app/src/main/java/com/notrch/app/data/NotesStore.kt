@@ -164,7 +164,7 @@ class NotesStore(private val dao: NotesDao, val storage: ImageStorage) {
         val removed = delete + changes.filter { it.isBlank() && grouped[it.id].isNullOrEmpty() }.map { it.id }
         val saved = changes.filterNot { it.id in removed }
         val next = (saved + notes.filterNot { it.id in ids || it.id in removed })
-            .sortedByDescending { it.modified }
+            .sortedWith(compareByDescending<Note> { it.manualOrder ?: it.modified }.thenBy { it.id })
         val links = current.value.assignments
         for ((id, labels) in assignments) {
             if (links[id].orEmpty() != labels) pendingLinks[id] = labels

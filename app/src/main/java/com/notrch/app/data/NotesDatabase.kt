@@ -20,6 +20,7 @@ data class Note(
     val title: String = "",
     val body: String = "",
     val modified: Long = 0,
+    val manualOrder: Long? = null,
     @ColumnInfo(defaultValue = "0") val pinned: Boolean = false,
     @ColumnInfo(defaultValue = "0") val archived: Boolean = false,
     @ColumnInfo(defaultValue = "0") val trashed: Boolean = false,
@@ -74,7 +75,7 @@ interface NotesDao {
     @Upsert
     suspend fun saveImages(images: List<NoteImage>)
 
-    @Query("SELECT * FROM notes ORDER BY modified DESC, id")
+    @Query("SELECT * FROM notes ORDER BY COALESCE(manualOrder, modified) DESC, id")
     suspend fun load(): List<Note>
 
     @Query("SELECT * FROM labels")
@@ -124,7 +125,7 @@ interface NotesDao {
 
 @Database(
     entities = [Note::class, Label::class, NoteLabel::class, NoteImage::class],
-    version = 7,
+    version = 8,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -132,6 +133,7 @@ interface NotesDao {
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 7, to = 8),
     ],
     exportSchema = true,
 )

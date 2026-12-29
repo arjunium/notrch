@@ -78,6 +78,25 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun selected(ids: Set<String>) = state.value.notes.orEmpty().filter { it.id in ids }
 
+    fun reorder(visible: List<Note>, from: String, to: String) {
+        val source = visible.find { it.id == from } ?: return
+        val group = visible.filter { it.pinned == source.pinned && !it.archived && !it.trashed }
+        val start = group.indexOfFirst { it.id == from }
+        val end = group.indexOfFirst { it.id == to }
+        if (start < 0 || end < 0 || start == end) return
+        // Reuse the visible slots so hidden notes keep their places and edit dates stay intact.
+        val reordered = group.toMutableList()
+        reordered.add(end, reordered.removeAt(start))
+        var ceiling = Long.MAX_VALUE
+        val changes = reordered.mapIndexedNotNull { index, note ->
+            val slot = minOf(ceiling, group[index].manualOrder ?: group[index].modified)
+            ceiling = slot - 1
+            if (slot == (note.manualOrder ?: note.modified) && note == group[index]) null
+            else note.copy(manualOrder = slot)
+        }
+        store.update(changes)
+    }
+
     fun pin(ids: Set<String>, pinned: Boolean) {
         store.update(selected(ids).filterNot { it.trashed || it.archived }.map { it.copy(pinned = pinned) })
     }

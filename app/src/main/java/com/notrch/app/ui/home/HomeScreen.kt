@@ -19,6 +19,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -141,6 +151,7 @@ fun HomeScreen(
         }
     }
     val selected = results.filter { it.id in selection }
+    var drag by remember { mutableStateOf<NoteDrag?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     LaunchedEffect(model, resources) {
@@ -180,7 +191,7 @@ fun HomeScreen(
     ModalNavigationDrawer(
         drawerState = drawer,
         scrimColor = Color.Black.copy(alpha = 0.27f),
-        gesturesEnabled = selected.isEmpty(),
+        gesturesEnabled = selected.isEmpty() && drag == null,
         drawerContent = {
             NotesDrawer(
                 folder = folder,
@@ -210,16 +221,18 @@ fun HomeScreen(
             Column {
                 if (selected.isNotEmpty()) {
                     SelectionBar(selected, folder, model, state) { selection = emptyList() }
-                } else NotesSearchBar(
-                    query = query,
-                    onQuery = { query = it },
-                    isList = isList,
-                    onToggleLayout = onToggleLayout,
-                    onMenu = {
-                        focus.clearFocus()
-                        scope.launch { drawer.open() }
-                    },
-                )
+                } else Box(if (drag != null) Modifier.blur(8.dp) else Modifier) {
+                    NotesSearchBar(
+                        query = query,
+                        onQuery = { query = it },
+                        isList = isList,
+                        onToggleLayout = onToggleLayout,
+                        onMenu = {
+                            focus.clearFocus()
+                            scope.launch { drawer.open() }
+                        },
+                    )
+                }
                 if (folder != Folder.NOTES) SectionTitle(folder.label)
                 if (activeLabel != null) {
                     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -250,6 +263,9 @@ fun HomeScreen(
                         isList = isList,
                         showPins = folder == Folder.NOTES,
                         selection = selection,
+                        drag = drag,
+                        onDrag = { drag = it },
+                        onDrop = { from, to -> model.reorder(results, from, to) },
                         onClick = { if (selected.isEmpty()) onOpen(it) else toggle(it) },
                         onLongClick = ::toggle,
                     )
@@ -259,7 +275,8 @@ fun HomeScreen(
             showCreate.targetState = folder == Folder.NOTES && selected.isEmpty()
             AnimatedVisibility(
                 visibleState = showCreate,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
+                    .then(if (drag != null) Modifier.blur(8.dp) else Modifier),
                 enter = scaleIn(spring(dampingRatio = 0.38f, stiffness = 540f), initialScale = 0.38f),
                 exit = scaleOut(tween(120), targetScale = 0.7f) + fadeOut(tween(120)),
             ) {
@@ -453,35 +470,76 @@ private fun NotesGrid(
     isList: Boolean,
     showPins: Boolean,
     selection: List<String>,
+    drag: NoteDrag?,
+    onDrag: (NoteDrag?) -> Unit,
+    onDrop: (String, String) -> Unit,
     onClick: (String) -> Unit,
     onLongClick: (String) -> Unit,
 ) {
     val (pinned, others) = remember(notes, showPins) { notes.partition { showPins && it.pinned } }
-    LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Fixed(if (isList) 1 else 2),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 100.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalItemSpacing = 8.dp,
-    ) {
-        for (group in listOf(pinned, others)) {
-            if (group.isEmpty()) continue
-            if (pinned.isNotEmpty()) {
-                item(span = StaggeredGridItemSpan.FullLine) {
-                    SectionTitle(if (group === pinned) R.string.pinned else R.string.others)
+    val grid = rememberLazyStaggeredGridState()
+    val arrange = showPins && selection.isEmpty()
+    val gesture = if (arrange) Modifier.arrangeCards(grid, notes, drag, onDrag, onLongClick, onDrop) else Modifier
+    Box(Modifier.fillMaxSize().padding(horizontal = 12.dp).padding(top = 4.dp).then(gesture)) {
+        LazyVerticalStaggeredGrid(
+            state = grid,
+            modifier = if (drag == null) Modifier else Modifier.blur(6.dp).alpha(.62f),
+            columns = StaggeredGridCells.Fixed(if (isList) 1 else 2),
+            contentPadding = PaddingValues(bottom = 100.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalItemSpacing = 8.dp,
+        ) {
+            for (group in listOf(pinned, others)) {
+                if (group.isEmpty()) continue
+                if (pinned.isNotEmpty()) {
+                    item(span = StaggeredGridItemSpan.FullLine) {
+                        SectionTitle(if (group === pinned) R.string.pinned else R.string.others)
+                    }
+                }
+                items(group, key = { it.id }) { note ->
+                    val assigned = state.assignments[note.id].orEmpty()
+                    NoteCard(
+                        note, state.labels.filter { it.id in assigned }, note.id in selection,
+                        images = state.visibleImages(note.id),
+                        onClick = { onClick(note.id) },
+                        onLongClick = { onLongClick(note.id) },
+                        arrange = arrange,
+                        modifier = Modifier.animateItem(placementSpec = spring(dampingRatio = 0.51f, stiffness = 560f))
+                            .alpha(if (drag?.note?.id == note.id) 0f else 1f),
+                    )
                 }
             }
-            items(group, key = { it.id }) { note ->
-                val assigned = state.assignments[note.id].orEmpty()
-                NoteCard(
-                    note, state.labels.filter { it.id in assigned }, note.id in selection,
-                    images = state.visibleImages(note.id),
-                    onClick = { onClick(note.id) },
-                    onLongClick = { onLongClick(note.id) },
-                    modifier = Modifier.animateItem(placementSpec = spring(dampingRatio = 0.51f, stiffness = 560f)),
-                )
-            }
         }
+        if (drag != null) DragPreview(drag, state, grid.cardAt(drag.pointer))
     }
+}
+
+@Composable
+private fun DragPreview(
+    drag: NoteDrag,
+    state: NotesState,
+    target: androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridItemInfo?,
+) {
+        val density = LocalDensity.current
+        val note = drag.note
+        val shape = RoundedCornerShape(12.dp)
+        if (target != null && target.key != note.id && state.notes.orEmpty().any { it.id == target.key && it.pinned == note.pinned }) {
+            Box(Modifier.offset { target.offset }
+                .size(with(density) { target.size.width.toDp() }, with(density) { target.size.height.toDp() })
+                .border(2.dp, MaterialTheme.colorScheme.primary, shape))
+        }
+        val assigned = state.assignments[note.id].orEmpty()
+        NoteCard(
+            note, state.labels.filter { it.id in assigned }, false, state.visibleImages(note.id), {}, {},
+            modifier = Modifier.offset { drag.origin }.width(with(density) { drag.size.width.toDp() })
+                .graphicsLayer {
+                    translationX = drag.pointer.x - drag.start.x
+                    translationY = drag.pointer.y - drag.start.y - 8.dp.toPx()
+                    scaleX = 1.04f
+                    scaleY = 1.04f
+                }.shadow(14.dp, shape).background(MaterialTheme.colorScheme.surface, shape)
+                .clearAndSetSemantics {},
+        )
 }
 
 @Composable
@@ -493,6 +551,7 @@ private fun NoteCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    arrange: Boolean = false,
 ) {
     val shape = RoundedCornerShape(12.dp)
     val interactions = remember { MutableInteractionSource() }
@@ -508,10 +567,12 @@ private fun NoteCard(
         },
     ) {
         Column(
-            Modifier.semantics { selected = chosen }
-                .combinedClickable(
+            Modifier.semantics {
+                selected = chosen
+                if (arrange) onLongClick { onLongClick(); true }
+            }.combinedClickable(
                     interactionSource = interactions, indication = ripple(),
-                    onClick = onClick, onLongClick = onLongClick,
+                    onClick = onClick, onLongClick = if (arrange) null else onLongClick,
                 )
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),

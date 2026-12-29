@@ -79,7 +79,7 @@ class DrawingFiles(private val files: File) {
 
     // Publish a new pair only after both files are complete. Startup reconciliation
     // removes superseded revisions and interrupted writes after checking Room.
-    fun write(noteId: String, previous: NoteImage?, strokes: List<InkStroke>, photo: Bitmap?): NoteImage {
+    fun write(noteId: String, previous: NoteImage?, strokes: List<InkStroke>, photo: Bitmap?, aspect: Float): NoteImage {
         val original = previous?.photoPath()
         check((original != null) == (photo != null))
         if (previous != null && original != null && strokes.isEmpty()) {
@@ -89,8 +89,8 @@ class DrawingFiles(private val files: File) {
         val data = File(files, "$base.ink")
         val png = File(files, "$base.png")
         data.parentFile!!.mkdirs()
-        val width = photo?.width ?: 1024
-        val height = photo?.height ?: 1024
+        val width = photo?.width ?: (1536 * minOf(1f, aspect)).toInt().coerceAtLeast(1)
+        val height = photo?.height ?: (1536 / maxOf(1f, aspect)).toInt().coerceAtLeast(1)
         try {
             DataOutputStream(data.outputStream().buffered()).use { out ->
                 out.writeInt(1)
@@ -127,6 +127,10 @@ class DrawingFiles(private val files: File) {
         val attachment = previous ?: NoteImage(
             UUID.randomUUID().toString(), noteId, "$base.png", width, height, 0, System.currentTimeMillis(),
         )
-        return attachment.copy(filePath = "$base.png", strokePath = "$base.ink", originalPath = original)
+        return attachment.copy(
+            filePath = "$base.png", strokePath = "$base.ink", originalPath = original,
+            width = if (photo == null) width else attachment.width,
+            height = if (photo == null) height else attachment.height,
+        )
     }
 }

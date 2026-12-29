@@ -7,6 +7,8 @@ import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,7 +72,7 @@ fun Whiteboard(model: BoardModel, onClose: () -> Unit) {
         if (model.failed) {
             Text(stringResource(if (model.ready) R.string.board_save_error else R.string.board_load_error))
         }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
             if (model.ready) {
                 val factor = when (tool) {
                     Tool.PEN -> 1f
@@ -82,7 +84,7 @@ fun Whiteboard(model: BoardModel, onClose: () -> Unit) {
             }
             if (model.saving || (!model.ready && !model.failed)) CircularProgressIndicator()
         }
-        Column(Modifier.fillMaxWidth().glass(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(20.dp)), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 Tool.entries.forEach { item ->
                     TextButton(
@@ -144,9 +146,12 @@ private fun Page(model: BoardModel, tool: Tool, color: Int, width: Float) {
     var preview by remember { mutableStateOf<List<InkStroke>?>(null) }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     val photo = model.photo
-    val ratio = photo?.let { it.width.toFloat() / it.height } ?: 1f
+    val ratio = photo?.let { it.width.toFloat() / it.height } ?: model.aspect
+    val page = if (ratio == null) Modifier.fillMaxSize().onSizeChanged {
+        if (it.height > 0) model.fitBoard(it.width.toFloat() / it.height)
+    } else Modifier.aspectRatio(ratio)
     val label = stringResource(if (photo == null) R.string.board else R.string.draw_photo)
-    Box(Modifier.aspectRatio(ratio).clipToBounds()) {
+    Box(page.clipToBounds()) {
         Canvas(Modifier.fillMaxSize().background(Color.White).semantics { contentDescription = label }
             .pointerInput(tool, color, width, model.saving) {
                 if (model.saving) return@pointerInput
