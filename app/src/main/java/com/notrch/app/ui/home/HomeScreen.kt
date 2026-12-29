@@ -121,6 +121,7 @@ fun HomeScreen(
     isList: Boolean,
     onToggleLayout: () -> Unit,
     onNew: (String?) -> Unit,
+    onDraw: (String?) -> Unit,
     onOpen: (String) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -262,7 +263,10 @@ fun HomeScreen(
                 enter = scaleIn(spring(dampingRatio = 0.38f, stiffness = 540f), initialScale = 0.38f),
                 exit = scaleOut(tween(120), targetScale = 0.7f) + fadeOut(tween(120)),
             ) {
-                NewNoteButton { clearSearch(); onNew(activeLabel?.id) }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    NewNoteButton(R.drawable.edit, R.string.new_drawing) { clearSearch(); onDraw(activeLabel?.id) }
+                    NewNoteButton(R.drawable.add, R.string.new_note) { clearSearch(); onNew(activeLabel?.id) }
+                }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp))
         }
@@ -270,7 +274,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun NewNoteButton(onClick: () -> Unit) {
+private fun NewNoteButton(icon: Int, label: Int, onClick: () -> Unit) {
     val interactions = remember { MutableInteractionSource() }
     val colors = MaterialTheme.colorScheme
     Box(
@@ -280,7 +284,7 @@ private fun NewNoteButton(onClick: () -> Unit) {
             .clickable(interactions, ripple(), role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(R.drawable.add), stringResource(R.string.new_note), tint = colors.onPrimaryContainer)
+        Icon(painterResource(icon), stringResource(label), tint = colors.onPrimaryContainer)
     }
 }
 

@@ -1,6 +1,7 @@
 package com.notrch.app
 
 import android.os.Bundle
+import com.notrch.app.ui.drawing.Whiteboard
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -83,7 +84,17 @@ private fun NotesApp(model: NotesViewModel = viewModel()) {
                             nav.navigate("editor/${UUID.randomUUID()}$suffix")
                         },
                         onOpen = { nav.navigate("editor/$it") },
+                        onDraw = { label ->
+                            val suffix = label?.let { "?label=$it" }.orEmpty()
+                            nav.navigate("board/${UUID.randomUUID()}$suffix")
+                        },
                     )
+                }
+                composable(
+                    "board/{id}?label={label}",
+                    arguments = listOf(navArgument("label") { type = NavType.StringType; nullable = true }),
+                ) {
+                    Whiteboard(viewModel()) { nav.popBackStack() }
                 }
                 composable(
                     "editor/{id}?label={label}",
@@ -93,6 +104,7 @@ private fun NotesApp(model: NotesViewModel = viewModel()) {
                     val note = notes.find { it.id == id }
                     val defaultLabel = entry.arguments?.getString("label")
                     EditorScreen(
+                        onDraw = { nav.navigate("board/$id") },
                         model = model,
                         images = state.visibleImages(id),
                         lastRemoved = state.images[id]?.lastOrNull { it.removed },

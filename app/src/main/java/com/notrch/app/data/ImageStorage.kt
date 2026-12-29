@@ -69,6 +69,7 @@ class ImageStorage(private val context: Context) {
     // Run before accepting imports. Recover interrupted copies and post-commit deletions.
     fun reconcile(images: List<NoteImage>) {
         val retained = images.mapTo(hashSetOf()) { it.filePath }
+        images.mapNotNullTo(retained) { it.strokePath }
         root.listFiles()?.forEach { directory ->
             directory.listFiles()?.forEach { file ->
                 if ("images/${directory.name}/${file.name}" !in retained) file.delete()

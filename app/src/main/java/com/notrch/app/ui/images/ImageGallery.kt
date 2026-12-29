@@ -83,7 +83,7 @@ fun ImagePreview(images: List<NoteImage>) {
 }
 
 @Composable
-fun ImageGallery(images: List<NoteImage>, readOnly: Boolean, onRemove: (NoteImage) -> Unit) {
+fun ImageGallery(images: List<NoteImage>, readOnly: Boolean, onDraw: () -> Unit, onRemove: (NoteImage) -> Unit) {
     if (images.isEmpty()) return
     val pager = rememberPagerState { images.size }
     var viewing by rememberSaveable { mutableStateOf(false) }
@@ -106,6 +106,11 @@ fun ImageGallery(images: List<NoteImage>, readOnly: Boolean, onRemove: (NoteImag
             )
         }
         if (!readOnly) {
+            if (images[page].strokePath != null) {
+                Surface(Modifier.align(Alignment.TopStart).padding(6.dp), CircleShape, Color.Black.copy(0.65f), Color.White) {
+                    ActionIcon(R.drawable.edit, R.string.edit_drawing, onDraw)
+                }
+            }
             Surface(Modifier.align(Alignment.TopEnd).padding(6.dp), CircleShape, Color.Black.copy(0.65f), Color.White) {
                 ActionIcon(R.drawable.trash, R.string.remove_image) { onRemove(images[page]) }
             }

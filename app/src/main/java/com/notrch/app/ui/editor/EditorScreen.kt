@@ -59,6 +59,7 @@ import com.notrch.app.ui.theme.glassBackground
 
 @Composable
 fun EditorScreen(
+    onDraw: () -> Unit,
     model: NotesViewModel,
     images: List<NoteImage>,
     lastRemoved: NoteImage?,
@@ -131,7 +132,7 @@ fun EditorScreen(
                     }
                 }
             }
-            ImageGallery(images, draft.trashed) { image ->
+            ImageGallery(images, draft.trashed, onDraw) { image ->
                 if (images.size == 1 && draft.isBlank()) {
                     confirmTrash = true
                 } else {
