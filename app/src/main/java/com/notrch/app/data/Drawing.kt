@@ -14,7 +14,7 @@ import java.util.UUID
 
 enum class Tool { PEN, MARKER, HIGHLIGHTER, ERASER }
 
-// Both coordinates and width are fractions of the square page.
+// Coordinates and widths use the longest edge as the unit, including on square whiteboards.
 class InkStroke(val tool: Tool, val color: Int, val width: Float, val points: List<Offset>) {
     private val path by lazy {
         Path().apply {
@@ -79,12 +79,18 @@ class DrawingFiles(private val files: File) {
 
     // Publish a new pair only after both files are complete. Startup reconciliation
     // removes superseded revisions and interrupted writes after checking Room.
-    fun write(noteId: String, previous: NoteImage?, strokes: List<InkStroke>): NoteImage {
+    fun write(noteId: String, previous: NoteImage?, strokes: List<InkStroke>, photo: Bitmap?): NoteImage {
+        val original = previous?.photoPath()
+        check((original != null) == (photo != null))
+        if (previous != null && original != null && strokes.isEmpty()) {
+            return previous.copy(filePath = original, originalPath = null, strokePath = null)
+        }
         val base = "images/${UUID.fromString(noteId)}/${UUID.randomUUID()}"
         val data = File(files, "$base.ink")
         val png = File(files, "$base.png")
         data.parentFile!!.mkdirs()
-        val size = 1024
+        val width = photo?.width ?: 1024
+        val height = photo?.height ?: 1024
         try {
             DataOutputStream(data.outputStream().buffered()).use { out ->
                 out.writeInt(1)
@@ -100,11 +106,13 @@ class DrawingFiles(private val files: File) {
                     }
                 }
             }
-            val bitmap = createBitmap(size, size)
+            val bitmap = createBitmap(width, height)
             try {
                 val canvas = Canvas(bitmap)
-                canvas.drawColor(Color.WHITE)
-                canvas.scale(size.toFloat(), size.toFloat())
+                if (photo == null) canvas.drawColor(Color.WHITE)
+                else canvas.drawBitmap(photo, null, android.graphics.Rect(0, 0, width, height), null)
+                val side = maxOf(width, height).toFloat()
+                canvas.scale(side, side)
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG)
                 strokes.forEach { it.draw(canvas, paint) }
                 png.outputStream().buffered().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
@@ -116,9 +124,9 @@ class DrawingFiles(private val files: File) {
             png.delete()
             throw error
         }
-        return NoteImage(
-            previous?.id ?: UUID.randomUUID().toString(), noteId, "$base.png", size, size,
-            previous?.position ?: 0, previous?.createdAt ?: System.currentTimeMillis(), strokePath = "$base.ink",
+        val attachment = previous ?: NoteImage(
+            UUID.randomUUID().toString(), noteId, "$base.png", width, height, 0, System.currentTimeMillis(),
         )
+        return attachment.copy(filePath = "$base.png", strokePath = "$base.ink", originalPath = original)
     }
 }

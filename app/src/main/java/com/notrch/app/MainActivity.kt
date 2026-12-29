@@ -91,8 +91,11 @@ private fun NotesApp(model: NotesViewModel = viewModel()) {
                     )
                 }
                 composable(
-                    "board/{id}?label={label}",
-                    arguments = listOf(navArgument("label") { type = NavType.StringType; nullable = true }),
+                    "board/{id}?label={label}&image={image}",
+                    arguments = listOf(
+                        navArgument("label") { type = NavType.StringType; nullable = true },
+                        navArgument("image") { type = NavType.StringType; nullable = true },
+                    ),
                 ) {
                     Whiteboard(viewModel()) { nav.popBackStack() }
                 }
@@ -104,7 +107,7 @@ private fun NotesApp(model: NotesViewModel = viewModel()) {
                     val note = notes.find { it.id == id }
                     val defaultLabel = entry.arguments?.getString("label")
                     EditorScreen(
-                        onDraw = { nav.navigate("board/$id") },
+                        onDraw = { image -> nav.navigate("board/$id?image=$image") },
                         model = model,
                         images = state.visibleImages(id),
                         lastRemoved = state.images[id]?.lastOrNull { it.removed },

@@ -1,6 +1,13 @@
 package com.notrch.app.ui.drawing
 
 import android.app.Application
+import android.graphics.Bitmap
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import java.io.File
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -22,6 +29,9 @@ class BoardModel(app: Application, args: SavedStateHandle) : AndroidViewModel(ap
     private val files = DrawingFiles(app.filesDir)
     private val id = checkNotNull(args.get<String>("id"))
     private val label = args.get<String>("label")
+    private val imageId = args.get<String>("image")
+    var photo by mutableStateOf<Bitmap?>(null)
+        private set
     private val undo = mutableStateListOf<List<InkStroke>>()
     private val redo = mutableStateListOf<List<InkStroke>>()
     private var saved = emptyList<InkStroke>()
@@ -39,12 +49,27 @@ class BoardModel(app: Application, args: SavedStateHandle) : AndroidViewModel(ap
     val canUndo get() = undo.isNotEmpty() || strokes.isNotEmpty()
     val canRedo get() = redo.isNotEmpty()
 
-    private fun drawing() = store.state.value.visibleImages(id).firstOrNull { it.strokePath != null }
+    private fun drawing() = store.state.value.visibleImages(id).let { images ->
+        if (imageId != null) images.single { it.id == imageId }
+        else images.singleOrNull { it.photoPath() == null }
+    }
 
     init {
         viewModelScope.launch {
             try {
-                val path = drawing()?.strokePath
+                val image = drawing()
+                image?.photoPath()?.let { original ->
+                    val limit = maxOf(image.width, image.height).coerceAtMost(2048)
+                    val request = ImageRequest.Builder(app)
+                        .data(File(app.filesDir, original))
+                        .size(limit, limit)
+                        .allowHardware(false)
+                        .build()
+                    val result = app.imageLoader.execute(request)
+                    check(result is SuccessResult)
+                    photo = result.image.toBitmap()
+                }
+                val path = image?.strokePath
                 if (path != null) saved = withContext(Dispatchers.IO) { files.read(path) }
                 strokes = saved
                 ready = true
@@ -87,10 +112,10 @@ class BoardModel(app: Application, args: SavedStateHandle) : AndroidViewModel(ap
         saving = true
         failed = false
         val snapshot = strokes
-        val previous = drawing()
         viewModelScope.launch {
             try {
-                val image = withContext(Dispatchers.IO) { files.write(id, previous, snapshot) }
+                val previous = drawing()
+                val image = withContext(Dispatchers.IO) { files.write(id, previous, snapshot, photo) }
                 val state = store.state.value
                 val note = state.notes.orEmpty().find { it.id == id } ?: Note(id)
                 val links = if (previous == null && label != null && state.labels.any { it.id == label })

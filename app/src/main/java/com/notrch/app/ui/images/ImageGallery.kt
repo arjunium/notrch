@@ -83,7 +83,7 @@ fun ImagePreview(images: List<NoteImage>) {
 }
 
 @Composable
-fun ImageGallery(images: List<NoteImage>, readOnly: Boolean, onDraw: () -> Unit, onRemove: (NoteImage) -> Unit) {
+fun ImageGallery(images: List<NoteImage>, readOnly: Boolean, onDraw: (String) -> Unit, onRemove: (NoteImage) -> Unit) {
     if (images.isEmpty()) return
     val pager = rememberPagerState { images.size }
     var viewing by rememberSaveable { mutableStateOf(false) }
@@ -106,10 +106,8 @@ fun ImageGallery(images: List<NoteImage>, readOnly: Boolean, onDraw: () -> Unit,
             )
         }
         if (!readOnly) {
-            if (images[page].strokePath != null) {
-                Surface(Modifier.align(Alignment.TopStart).padding(6.dp), CircleShape, Color.Black.copy(0.65f), Color.White) {
-                    ActionIcon(R.drawable.edit, R.string.edit_drawing, onDraw)
-                }
+            Surface(Modifier.align(Alignment.TopStart).padding(6.dp), CircleShape, Color.Black.copy(0.65f), Color.White) {
+                DrawAction(images[page], onDraw)
             }
             Surface(Modifier.align(Alignment.TopEnd).padding(6.dp), CircleShape, Color.Black.copy(0.65f), Color.White) {
                 ActionIcon(R.drawable.trash, R.string.remove_image) { onRemove(images[page]) }
@@ -133,6 +131,10 @@ fun ImageGallery(images: List<NoteImage>, readOnly: Boolean, onDraw: () -> Unit,
                         ActionIcon(R.drawable.back, R.string.back) { viewing = false }
                         Text(stringResource(R.string.image_count, full.currentPage + 1, images.size))
                         Spacer(Modifier.weight(1f))
+                        if (!readOnly) DrawAction(images[full.currentPage]) {
+                            viewing = false
+                            onDraw(it)
+                        }
                         if (!readOnly) ActionIcon(R.drawable.trash, R.string.remove_image) {
                             viewing = false
                             onRemove(images[full.currentPage])
@@ -142,6 +144,12 @@ fun ImageGallery(images: List<NoteImage>, readOnly: Boolean, onDraw: () -> Unit,
             }
         }
     }
+}
+
+@Composable
+private fun DrawAction(image: NoteImage, onDraw: (String) -> Unit) {
+    val label = if (image.photoPath() == null) R.string.edit_drawing else R.string.draw_photo
+    ActionIcon(R.drawable.edit, label) { onDraw(image.id) }
 }
 
 @Composable

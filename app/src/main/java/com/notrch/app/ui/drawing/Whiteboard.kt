@@ -143,8 +143,10 @@ private fun Page(model: BoardModel, tool: Tool, color: Int, width: Float) {
     var origin by remember { mutableStateOf(Offset.Zero) }
     var preview by remember { mutableStateOf<List<InkStroke>?>(null) }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
-    val label = stringResource(R.string.board)
-    Box(Modifier.aspectRatio(1f).clipToBounds()) {
+    val photo = model.photo
+    val ratio = photo?.let { it.width.toFloat() / it.height } ?: 1f
+    val label = stringResource(if (photo == null) R.string.board else R.string.draw_photo)
+    Box(Modifier.aspectRatio(ratio).clipToBounds()) {
         Canvas(Modifier.fillMaxSize().background(Color.White).semantics { contentDescription = label }
             .pointerInput(tool, color, width, model.saving) {
                 if (model.saving) return@pointerInput
@@ -152,7 +154,7 @@ private fun Page(model: BoardModel, tool: Tool, color: Int, width: Float) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         down.consume()
-                        val side = size.width.toFloat()
+                        val side = maxOf(size.width, size.height).toFloat()
                         val initial = model.strokes
                         val points = mutableListOf<Offset>()
                         var remaining = initial
@@ -179,7 +181,10 @@ private fun Page(model: BoardModel, tool: Tool, color: Int, width: Float) {
                                 if (center != Offset.Unspecified) {
                                     val next = (zoom * event.calculateZoom()).coerceIn(1f, 6f)
                                     val moved = center + event.calculatePan() / side - (center - origin) * (next / zoom)
-                                    origin = Offset(moved.x.coerceIn(1f - next, 0f), moved.y.coerceIn(1f - next, 0f))
+                                    origin = Offset(
+                                        moved.x.coerceIn((1f - next) * size.width / side, 0f),
+                                        moved.y.coerceIn((1f - next) * size.height / side, 0f),
+                                    )
                                     zoom = next
                                 }
                             } else if (!transforming) sample(event.changes.first().position)
@@ -195,9 +200,11 @@ private fun Page(model: BoardModel, tool: Tool, color: Int, width: Float) {
         ) {
             drawIntoCanvas {
                 val canvas = it.nativeCanvas
-                val side = size.width
+                val side = size.maxDimension
+                val bounds = android.graphics.RectF(0f, 0f, size.width / side, size.height / side)
                 canvas.withTranslation(origin.x * side, origin.y * side) {
                     scale(zoom * side, zoom * side)
+                    if (photo != null) drawBitmap(photo, null, bounds, null)
                     (preview ?: model.strokes).forEach { stroke -> stroke.draw(canvas, paint) }
                 }
             }

@@ -76,6 +76,7 @@
     <string name="undo">Undo</string>
     <string name="new_drawing">New drawing</string>
     <string name="edit_drawing">Edit drawing</string>
+    <string name="draw_photo">Draw on image</string>
     <string name="board">Whiteboard</string>
     <string name="redo">Redo</string>
     <string name="clear_board">Clear drawing</string>

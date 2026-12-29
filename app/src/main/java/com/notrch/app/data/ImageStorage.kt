@@ -70,6 +70,7 @@ class ImageStorage(private val context: Context) {
     fun reconcile(images: List<NoteImage>) {
         val retained = images.mapTo(hashSetOf()) { it.filePath }
         images.mapNotNullTo(retained) { it.strokePath }
+        images.mapNotNullTo(retained) { it.originalPath }
         root.listFiles()?.forEach { directory ->
             directory.listFiles()?.forEach { file ->
                 if ("images/${directory.name}/${file.name}" !in retained) file.delete()

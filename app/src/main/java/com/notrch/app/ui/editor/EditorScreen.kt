@@ -59,7 +59,7 @@ import com.notrch.app.ui.theme.glassBackground
 
 @Composable
 fun EditorScreen(
-    onDraw: () -> Unit,
+    onDraw: (String) -> Unit,
     model: NotesViewModel,
     images: List<NoteImage>,
     lastRemoved: NoteImage?,
